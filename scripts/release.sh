@@ -44,6 +44,7 @@ for arch in ${*:-aarch64 x86_64}; do
   done
   diff "$work/$arch-1/SHA512SUMS" "$work/$arch-2/SHA512SUMS" || { echo "$arch: the two builds differ" >&2; exit 1; }
   in_container none python3 scripts/package.py programs "/work/$arch-1" "/work/thesmpc-$version-$arch-linux.tar.gz"
+  in_container none python3 scripts/server_package.py "/work/thesmpc-$version-$arch-linux.tar.gz" /work
 done
 in_container none python3 scripts/package.py sdk /work
 mv "$work"/*.tar.gz "$work"/*.whl "$out"

@@ -11,7 +11,14 @@ import pytest
 from harness import BIN
 
 ROOT = Path(__file__).parents[2]
-FRONT = ("README.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md", "python/README.md")
+FRONT = (
+    "README.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "python/README.md",
+    "python/server/README.md",
+)
 PAGES = [*(ROOT / name for name in FRONT), *sorted((ROOT / "docs").glob("*.md"))]
 TOOLS = ("smpc-signer", "smpc-coordinator", "smpc-verify", "smpc-approve", "smpc-coordinate")
 
@@ -31,13 +38,15 @@ def options(program: str, command: str) -> set[str] | None:
 
 
 def test_the_necessary_statements() -> None:
-    """REQ-OPS-011 to 013, 024, REQ-LANG-026"""
+    """REQ-OPS-011 to 013, 024, 027, REQ-LANG-026"""
     limits, operations = text("docs/limits.md"), text("docs/operations.md")
     assert "The authors audited THESMPC themselves." in limits
     for page in PAGES:
         # Until a report exists, only the word "outside" or "independent" beside an audit would be such a claim.
         assert not re.search(r"(?i)(outside|external|independent)(ly)? audit", page.read_text()), page
     assert "THESMPC contains no FIPS 140-3 validated module" in limits
+    for name in ("python/server/README.md", "python/README.md", "docs/quickstart.md"):
+        assert "`pip` does not check our release signature" in text(name), name
     steps = [
         operations.index(step)
         for step in ("1. **Refresh.**", "2. **Back up every signer node.**", "3. **Purge.**")

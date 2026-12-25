@@ -4,6 +4,11 @@ Nobody released a version before 1.3.1. All programs and the Python client have 
 the protocol is separate. It is 1.1 in all versions below, so their messages, key groups and backup files are
 compatible.
 
+## Python package 1.3.1.post1 (2026-12-25)
+
+Adds the option `server`. On Linux, `pip install "thesmpc[server]"` also installs the programs of version 1.3.1, from the
+new package `thesmpc-server`. The programs and the Python code are those of version 1.3.1.
+
 ## 1.3.1 (2026-12-25)
 
 Repairs defects that a review of version 1.3.0 found in the coordinator. Update the coordinator. The signer nodes, the

@@ -1,6 +1,6 @@
 # THESMPC specification, protocol version 1.1
 
-This is revision 8 (2026-12-25) of the normative specification. The number 1.1 is the version of the protocol, and the
+This is revision 9 (2026-12-25) of the normative specification. The number 1.1 is the version of the protocol, and the
 signed data contain it, for example in `THESMPC-v1.1-envelope`. The programs have their own version numbers.
 
 Normative Standards:
@@ -65,7 +65,7 @@ The customer can let another party run some signer nodes, but always fewer than 
 
 ### 1.3 Repository
 
-One repository contains the whole product under Apache-2.0: the crates `smpc-crypto`, `smpc-proto`, `smpc-signer`, `smpc-coordinator`, `smpc-tools` and `smpc-testkit`, the Python package `thesmpc`, all tests, and this document.
+One repository contains the whole product under Apache-2.0: the crates `smpc-crypto`, `smpc-proto`, `smpc-signer`, `smpc-coordinator`, `smpc-tools` and `smpc-testkit`, the Python package `thesmpc`, the package `thesmpc-server` with the programs, all tests, and this document.
 
 ---
 
@@ -1306,6 +1306,13 @@ REQ-OPS-023: The release shall contain an installation guide of the coordinator 
 REQ-OPS-024: The documentation and the website shall claim an outside audit only after its report exists.
 - Why: a claim without a report would be false.
 
+REQ-OPS-025: The package `thesmpc-server` shall contain the programs of the release archive for the same processor without a change.
+- Why: a user of `pip` then runs the same programs as a user of the signed archive.
+
+REQ-OPS-026: The option `server` of the package `thesmpc` shall install the package `thesmpc-server` with the same version number.
+
+REQ-OPS-027: The documentation shall state that `pip` does not check the release signature.
+
 ---
 
 ## 15. Decisions
@@ -1488,3 +1495,11 @@ A review of version 1.3.0 found six defects in the coordinator. No message of th
 | A fault at the start of a creation could keep the `key_id` until the next start of the coordinator. | REQ-ARCH-033 |
 | The audit record of a purge or refresh could contain the epoch before an interrupted refresh. | REQ-AUD-013 |
 | A core file of the coordinator could contain its TLS private key. | REQ-SEC-036 |
+
+### Revision 9
+
+Revision 9 adds a package with the programs. It changes no program and no message.
+
+| Finding in revision 8 | Result |
+| :--- | :--- |
+| A person who wanted to try THESMPC had to compile the programs or unpack an archive. | REQ-OPS-025 to 027, Section 1.3 |

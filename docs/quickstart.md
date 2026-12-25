@@ -11,7 +11,17 @@ has all three shares. The
 ## 1. Install
 
 You need Linux on x86_64 or aarch64, OpenSSL for one command, and Python 3.13 or newer whose `ssl` module uses
-OpenSSL 3.5 or newer. Build the programs from the source code, or use the files of a release.
+OpenSSL 3.5 or newer. Use one of these three ways.
+
+### With pip
+
+```console
+python3 -m venv venv && . venv/bin/activate
+pip install "thesmpc[server,verify]"
+```
+
+This installs the programs of the release and the Python client. `pip` does not check our release signature, so use the
+files of a release for real servers.
 
 ### From the source code
 

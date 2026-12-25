@@ -35,7 +35,12 @@ It shows that a changed payment fails, that an approval from a stranger is refus
 that one node alone cannot. The first run compiles the programs, which takes some minutes. At the end the demo removes
 its containers, networks and keys.
 
-The [quickstart](docs/quickstart.md) does the same step by step without Docker.
+The [quickstart](docs/quickstart.md) does the same step by step without Docker. On Linux, this command installs all programs
+and the Python client for it:
+
+```console
+pip install "thesmpc[server,verify]"
+```
 
 ## Signature suites
 
