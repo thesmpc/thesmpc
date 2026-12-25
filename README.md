@@ -8,7 +8,7 @@ with it. Use it for payment instructions, ledger records and software releases.
 
 ![System Context diagram: approvers, operators and a business application use THESMPC, and a recipient system checks the signature](docs/architecture/context.png)
 
-[Website](https://thesmpc.com/) · [Demo](#try-it) · [Quickstart](docs/quickstart.md) · [Architecture](docs/architecture.md) ·
+[Demo](#try-it) · [Quickstart](docs/quickstart.md) · [Architecture](docs/architecture.md) ·
 [Limits](docs/limits.md) · [Specification](SPEC.md) · [Changes](CHANGELOG.md)
 
 ## How it works

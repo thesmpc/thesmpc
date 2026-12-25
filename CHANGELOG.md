@@ -10,6 +10,7 @@ The first version that is completely open source.
 - The coordinator is a part of this repository, with its tests, its guide and the licence Apache-2.0.
 - One archive for each processor contains all programs.
 - The text and the diagrams describe an approver as a system with its own key.
+- The quickstart also explains how to build the programs from the source code.
 - A demo with Docker shows three signer nodes, a lost node and a refused signature.
 - The specification describes one way of operation: you run every component yourself.
 

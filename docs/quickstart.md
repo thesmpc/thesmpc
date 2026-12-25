@@ -11,9 +11,27 @@ has all three shares. The
 ## 1. Install
 
 You need Linux on x86_64 or aarch64, OpenSSL for one command, and Python 3.13 or newer whose `ssl` module uses
-OpenSSL 3.5 or newer. Put these files from <https://thesmpc.com/download/> into one directory: the archive for your
-processor, the Python client, `SHA512SUMS`, `SHA512SUMS.sig` and `release-key.pub`. The first command must print `OK` for
-two files. If it does not, stop and download the file again.
+OpenSSL 3.5 or newer. Build the programs from the source code, or use the files of a release.
+
+### From the source code
+
+This needs Git and Docker. The programs are static, so they run on any Linux system with the same processor:
+
+```console
+git clone https://github.com/thesmpc/thesmpc.git && cd thesmpc
+docker build -f demo/Dockerfile --target programs -o programs .
+export PATH="$PWD/programs:$PATH"
+python3 -m venv venv && . venv/bin/activate
+pip install "./python[verify]"
+```
+
+This build saves time and is only for a trial. For real servers use a release, or build one with `scripts/release.sh`.
+
+### From a release
+
+Put these files from <https://thesmpc.com/download/> into one directory: the archive for your processor, the Python
+client, `SHA512SUMS`, `SHA512SUMS.sig` and `release-key.pub`. The first command must print `OK` for two files. If it does
+not, stop and download the file again.
 
 ```console
 sha512sum --check --ignore-missing SHA512SUMS
@@ -29,6 +47,8 @@ print `Signature Verified Successfully`:
 ```console
 openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA512SUMS -sigfile SHA512SUMS.sig
 ```
+
+### Raise the memory limit
 
 A signer node locks its memory so that no secret reaches the swap space. The usual limit for this is too low, so
 raise it for the shell that you use here:

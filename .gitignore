@@ -1,4 +1,7 @@
 .issue.db*
 /target/
 .venv/
+/venv/
+/programs/
+/trial/
 __pycache__/
