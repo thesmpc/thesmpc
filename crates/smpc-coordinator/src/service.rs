@@ -2,7 +2,7 @@
 
 use crate::{
     config::{Client, Config, Operation, Signer},
-    db::{Db, KeyRow},
+    db::{AuditCheck, Db, KeyRow, Trace},
     monitor::Monitor,
 };
 use hyper::Method;
@@ -19,7 +19,7 @@ use smpc_proto::{
     driver::{Fleet, SigningKey},
     log,
     proof::Group,
-    server::Request,
+    server::{READ_LIMIT, Request},
     wire::{self, EnvelopeWire, KeyRecord, SignatureRecord},
 };
 use std::{
@@ -32,8 +32,8 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    sync::{RwLock, Semaphore},
-    task::block_in_place,
+    sync::{OwnedSemaphorePermit, RwLock, Semaphore},
+    task::{block_in_place, spawn_blocking},
     time::{sleep, timeout},
 };
 
@@ -41,6 +41,9 @@ use tokio::{
 pub const STOP_LIMIT: Duration = Duration::from_secs(65);
 const REPAIR_INTERVAL: Duration = Duration::from_secs(5);
 const EXPIRY_INTERVAL: Duration = Duration::from_secs(60);
+/// How many requests of one client can read the database at the same time, and how many of them can ask the signer
+/// nodes for their status. Without these limits one client could take all threads, or all connections. REQ-SEC-035
+const MAX_REQUESTS: usize = 16;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -89,6 +92,24 @@ struct KeyLock {
     signing: Arc<RwLock<()>>,
 }
 
+/// What one client can use at the same time, so that no client can take the share of another one.
+struct Places {
+    /// REQ-SIGN-046
+    sessions: Arc<Semaphore>,
+    /// Requests that read the database before their answer or before their session. REQ-SEC-035
+    requests: Arc<Semaphore>,
+    /// Requests for the signed status of the signer nodes. REQ-SEC-035
+    statuses: Arc<Semaphore>,
+    /// Checks of the audit chain. REQ-AUD-012
+    checks: Arc<Semaphore>,
+}
+
+/// A request that has its place among the requests of its client. A session takes a place of its own.
+struct Turn<'a> {
+    client: &'a str,
+    place: OwnedSemaphorePermit,
+}
+
 pub struct Service {
     db: Db,
     signers: BTreeMap<String, Signer>,
@@ -96,9 +117,11 @@ pub struct Service {
     monitor: Monitor,
     storage_ok: AtomicBool,
     locks: Mutex<HashMap<String, Arc<KeyLock>>>,
-    /// The free places of each client. REQ-SIGN-046
-    sessions: HashMap<String, Arc<Semaphore>>,
+    places: HashMap<String, Places>,
+    /// Lets the audit checks of different clients run one after the other, in the order of their arrival.
+    checks: Arc<Semaphore>,
     max_sessions: u32,
+    max_token_lifetime: u64,
     key_limit: Duration,
 }
 
@@ -158,21 +181,32 @@ fn set(fields: &mut Value, name: &str, value: impl Into<Value>) {
     }
 }
 
-/// Reads the claims of each token. Only a signer node can verify them. REQ-AUTH-032
-fn read_tokens(request: &SignRequest, key_id: &str, suite: Suite) -> Result<Vec<Approval>, ApiError> {
+/// Waits for a place as long as the server waits for a request.
+async fn place(places: &Arc<Semaphore>) -> Result<OwnedSemaphorePermit, ApiError> {
+    let place = timeout(READ_LIMIT, Arc::clone(places).acquire_owned()).await;
+    place.map_err(|_| ErrorCode::SessionLimit)?.map_err(|_| ErrorCode::Internal.into())
+}
+
+/// Reads the claims of each token. Only a signer node can verify them. A forged token must not stay in the
+/// database for longer than a real one could. REQ-AUTH-032, 036, 037
+fn read_tokens(
+    request: &SignRequest,
+    key_id: &str,
+    suite: Suite,
+    max_lifetime: u64,
+) -> Result<Vec<Approval>, ApiError> {
+    let now = log::now();
     let mut approvals: Vec<Approval> = Vec::new();
     for token in &request.approval_tokens {
         let covered = TokenRequest { key_id, suite, digest: &request.message_digest.0 };
         let claims = Claims::parse(token).map_err(|_| ErrorCode::TokenInvalid)?;
-        claims.check(covered, log::now()).map_err(|_| ErrorCode::TokenInvalid)?;
+        claims.check(covered, now).map_err(|_| ErrorCode::TokenInvalid)?;
+        claims.check_times(now, max_lifetime).map_err(|_| ErrorCode::TokenInvalid)?;
         let approval = claims.approval();
-        // SQLite has signed integers. No policy permits such a lifetime anyway.
-        if i64::try_from(approval.exp).is_err() {
-            return Err(ErrorCode::TokenInvalid.into());
+        if approvals.iter().any(|known| (&known.iss, &known.jti) == (&approval.iss, &approval.jti)) {
+            return Err(ErrorCode::TokenReplayed.into());
         }
-        if !approvals.iter().any(|known| (&known.iss, &known.jti) == (&approval.iss, &approval.jti)) {
-            approvals.push(approval);
-        }
+        approvals.push(approval);
     }
     Ok(approvals)
 }
@@ -193,8 +227,14 @@ impl Service {
             }
         }
         db.recover().map_err(text)?;
-        let places = || Arc::new(Semaphore::new(config.max_sessions as usize));
-        let sessions = clients.keys().map(|name| (name.clone(), places())).collect();
+        let places = |count| Arc::new(Semaphore::new(count));
+        let own = || Places {
+            sessions: places(config.max_sessions as usize),
+            requests: places(MAX_REQUESTS),
+            statuses: places(MAX_REQUESTS),
+            checks: places(1),
+        };
+        let clients_places = clients.keys().map(|name| (name.clone(), own())).collect();
         Ok(Arc::new(Self {
             db,
             monitor: Monitor::start(&signers),
@@ -202,8 +242,10 @@ impl Service {
             signers,
             clients,
             locks: Mutex::default(),
-            sessions,
+            places: clients_places,
+            checks: places(1),
             max_sessions: config.max_sessions,
+            max_token_lifetime: config.max_token_lifetime_seconds,
             key_limit: Duration::from_secs(config.key_session_seconds),
         }))
     }
@@ -215,17 +257,36 @@ impl Service {
 
     fn lock(&self, key_id: &str) -> Arc<KeyLock> {
         let mut locks = self.locks.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(lock) = locks.get(key_id) {
+            return Arc::clone(lock);
+        }
+        // Nobody can take a lock of the map now, so one without another owner is free. Without this step the names of
+        // failed creations would stay in memory.
+        locks.retain(|_, lock| {
+            let owners = [Arc::strong_count(lock), Arc::strong_count(&lock.signing)];
+            owners.iter().any(|count| *count > 1)
+        });
         Arc::clone(locks.entry(key_id.to_owned()).or_default())
+    }
+
+    fn places(&self, client: &str) -> Result<&Places, ApiError> {
+        self.places.get(client).ok_or_else(|| ErrorCode::ClientForbidden.into())
+    }
+
+    /// Waits until fewer requests of this client read the database. REQ-SEC-035
+    async fn turn<'a>(&self, client: &'a str) -> Result<Turn<'a>, ApiError> {
+        Ok(Turn { client, place: place(&self.places(client)?.requests).await? })
     }
 
     /// Runs a session in its own task, so it also ends if the client goes away. REQ-SIGN-045, 046
     async fn session<T: Send + 'static>(
         &self,
-        client: &str,
+        turn: Turn<'_>,
         work: impl Future<Output = Result<T, ApiError>> + Send + 'static,
     ) -> Result<T, ApiError> {
-        let places = self.sessions.get(client).map(Arc::clone).ok_or(ErrorCode::ClientForbidden)?;
-        let slot = places.try_acquire_owned().map_err(|_| ErrorCode::SessionLimit)?;
+        let sessions = Arc::clone(&self.places(turn.client)?.sessions);
+        let slot = sessions.try_acquire_owned().map_err(|_| ErrorCode::SessionLimit)?;
+        drop(turn.place);
         let task = tokio::spawn(async move {
             let result = work.await;
             drop(slot);
@@ -237,8 +298,8 @@ impl Service {
     /// Waits until the sessions whose clients went away have their results too.
     pub async fn drain(&self) {
         let ended = async {
-            for places in self.sessions.values() {
-                drop(places.acquire_many(self.max_sessions).await);
+            for places in self.places.values() {
+                drop(places.sessions.acquire_many(self.max_sessions).await);
             }
         };
         if timeout(STOP_LIMIT, ended).await.is_err() {
@@ -280,24 +341,28 @@ impl Service {
                 self.permit(request, Operation::Init, None)?;
                 let body: InitRequest = wire::parse(&request.body)?;
                 self.permit(request, Operation::Init, Some(&body.key_id))?;
-                wire::encode(&self.init(&request.peer, body).await?)
+                wire::encode(&self.init(self.turn(&request.peer).await?, body).await?)
             }
             (false, ["keys", key_id, "sign"]) => {
                 self.permit(request, Operation::Sign, Some(key_id))?;
-                wire::encode(&self.sign(&request.peer, key_id, wire::parse(&request.body)?).await?)
+                let body = wire::parse(&request.body)?;
+                wire::encode(&self.sign(self.turn(&request.peer).await?, key_id, body).await?)
             }
             (false, ["keys", key_id, "refresh"]) => {
                 self.permit(request, Operation::Refresh, Some(key_id))?;
-                wire::encode(&self.refresh(&request.peer, key_id, &wire::parse(&request.body)?).await?)
+                let body = wire::parse(&request.body)?;
+                wire::encode(&self.refresh(self.turn(&request.peer).await?, key_id, &body).await?)
             }
             (false, ["keys", key_id, "purge"]) => {
                 self.permit(request, Operation::Refresh, Some(key_id))?;
-                let generation = self.purge(&request.peer, key_id, &wire::parse(&request.body)?).await?;
+                let body = wire::parse(&request.body)?;
+                let generation = self.purge(self.turn(&request.peer).await?, key_id, &body).await?;
                 wire::encode(&json!({"key_id": key_id, "generation": to_hex(&generation)}))
             }
             (true, ["keys", key_id]) => {
                 self.permit(request, Operation::Read, Some(key_id))?;
-                self.read(key_id, wire::nonce(query)?).await
+                let nonce = wire::nonce(query)?;
+                self.read(self.turn(&request.peer).await?, key_id, nonce).await
             }
             (true, ["keys", key_id, "signatures"]) => {
                 self.permit(request, Operation::Read, Some(key_id))?;
@@ -305,15 +370,13 @@ impl Service {
                 let [Some(iss), Some(jti)] = values.as_slice() else {
                     return Err(ErrorCode::InvalidParams.into());
                 };
+                let _turn = self.turn(&request.peer).await?;
                 let found = self.db(|db| db.signature(key_id, iss, jti))?;
                 Ok(found.ok_or(ErrorCode::SignatureNotFound)?.into_bytes())
             }
             (true, ["audit", "verify"]) if query.is_none() => {
                 self.permit(request, Operation::Audit, None)?;
-                let check = self.db(Db::check_audit).map_err(|error| {
-                    log::message("storage_error", &error);
-                    ErrorCode::StorageSync
-                })?;
+                let check = self.check_audit(&request.peer).await?;
                 wire::encode(&json!({
                     "record_count": check.head.count,
                     "head_sha512": to_hex(&check.head.hash),
@@ -328,6 +391,23 @@ impl Service {
             })),
             _ => Err(ErrorCode::InvalidParams.into()),
         }
+    }
+
+    /// Checks the audit chain in a thread of its own. The work grows with the number of records, so one check runs
+    /// at a time, and each client has at most one that runs or waits for the others. REQ-AUD-012
+    async fn check_audit(self: &Arc<Self>, client: &str) -> Result<AuditCheck, ApiError> {
+        let own = place(&self.places(client)?.checks).await?;
+        let next = Arc::clone(&self.checks).acquire_owned().await.map_err(|_| ErrorCode::Internal)?;
+        let service = Arc::clone(self);
+        // The check goes on if its client leaves, and it keeps both places until its end.
+        let check = spawn_blocking(move || {
+            let _places = (own, next);
+            service.db.check_audit()
+        });
+        check.await.map_err(|_| ErrorCode::Internal)?.map_err(|error| {
+            log::message("storage_error", &error);
+            ErrorCode::StorageSync.into()
+        })
     }
 
     /// Loads a complete key group. The suite of the request must be the suite of the group.
@@ -357,10 +437,10 @@ impl Service {
         session: &SessionId,
         fields: Value,
         error: Option<&ApiError>,
-        signature: Option<(&SignatureRecord, u64)>,
+        trace: &Trace<'_>,
     ) -> Result<(), ApiError> {
         let key_id = fields.get("key_id").and_then(Value::as_str).map(str::to_owned);
-        self.db(|db| db.finish(session, fields, error, signature))?;
+        self.db(|db| db.finish(session, fields, error, trace))?;
         let name = match error {
             None => "session_completed",
             Some(error) if error.offending_participant.is_some() => "CHEATER_DETECTED",
@@ -371,7 +451,7 @@ impl Service {
         Ok(())
     }
 
-    async fn init(self: &Arc<Self>, client: &str, request: InitRequest) -> Result<KeyRecord, ApiError> {
+    async fn init(self: &Arc<Self>, turn: Turn<'_>, request: InitRequest) -> Result<KeyRecord, ApiError> {
         let suite = wire::suite(&request.suite_id)?;
         if request.signer_ids.len() != usize::from(request.n) {
             return Err(ErrorCode::InvalidParams.into());
@@ -380,7 +460,7 @@ impl Service {
         let group = group(&self.signers, &request.key_id, suite, request.t, &request.signer_ids)
             .map_err(|_| ErrorCode::InvalidParams)?;
         let service = Arc::clone(self);
-        self.session(client, async move { service.create(Arc::new(group), request.signer_ids).await }).await
+        self.session(turn, async move { service.create(Arc::new(group), request.signer_ids).await }).await
     }
 
     async fn create(&self, group: Arc<Group>, signers: Vec<String>) -> Result<KeyRecord, ApiError> {
@@ -396,11 +476,10 @@ impl Service {
             record: None,
             pending: false,
         };
-        self.db(|db| db.insert_key(&row))?;
         let session = new_session()?;
         let ids: Vec<_> = (1..=group.n).collect();
         let mut fields = audit_fields("init", Some(&session), &group, None, &ids);
-        self.db(|db| db.start(&session, &fields))?;
+        self.db(|db| db.start_create(&row, &session, &fields))?;
         let mut fleet = fleet(&self.signers, Arc::clone(&group)).key_limit(self.key_limit);
         let result = fleet.create(&session, &self.db).await;
         match &result {
@@ -410,13 +489,13 @@ impl Service {
             }
             Err(_) => self.db(|db| db.remove_unused_key(key_id))?,
         }
-        self.finish(&session, fields, result.as_ref().err(), None)?;
+        self.finish(&session, fields, result.as_ref().err(), &Trace::Nothing)?;
         result
     }
 
     async fn sign(
         self: &Arc<Self>,
-        client: &str,
+        turn: Turn<'_>,
         key_id: &str,
         request: SignRequest,
     ) -> Result<SignatureRecord, ApiError> {
@@ -428,7 +507,7 @@ impl Service {
         if request.approval_tokens.is_empty() {
             return Err(ErrorCode::ApprovalsInsufficient.into());
         }
-        let approvals = read_tokens(&request, key_id, group.suite)?;
+        let approvals = read_tokens(&request, key_id, group.suite, self.max_token_lifetime)?;
         if self.db(|db| db.is_consumed(key_id, &approvals))? {
             return Err(ErrorCode::TokenReplayed.into());
         }
@@ -436,7 +515,7 @@ impl Service {
         let guard = signing.try_read_owned().map_err(|_| ErrorCode::RefreshActive)?;
         let candidates = self.monitor.candidates(key_id, &row.signers);
         let service = Arc::clone(self);
-        self.session(client, async move {
+        self.session(turn, async move {
             let _guard = guard;
             // A refresh can have ended after the first look, and none can start now.
             let (_, record, _) = service.key(&group.key_id, None)?;
@@ -480,19 +559,24 @@ impl Service {
             log::message("signer_failed", &text);
         }
         let quorum = quorum.into_inner().unwrap_or_else(PoisonError::into_inner);
+        // The tokens stay in the database if the last step fails.
         let token_consumed = !quorum.is_empty();
         let ids = result.as_ref().map_or(quorum, |signed| signed.participant_ids.clone());
         set(&mut fields, "participant_ids", ids);
         let expires = approvals.iter().map(|approval| approval.exp).max().unwrap_or_default();
-        let signature = result.as_ref().ok().map(|signed| (signed, expires));
-        self.finish(&session, fields, result.as_ref().err(), signature)
+        let trace = match &result {
+            Ok(signed) => Trace::Signature(signed, expires),
+            Err(error) if token_consumed && !error.token_consumed => Trace::Unused(&group.key_id, approvals),
+            Err(_) => Trace::Nothing,
+        };
+        self.finish(&session, fields, result.as_ref().err(), &trace)
             .map_err(|error| ApiError { token_consumed, ..error.session(&session) })?;
         result
     }
 
     async fn refresh(
         self: &Arc<Self>,
-        client: &str,
+        turn: Turn<'_>,
         key_id: &str,
         request: &SuiteRequest,
     ) -> Result<RefreshResponse, ApiError> {
@@ -501,7 +585,7 @@ impl Service {
             return Err(ErrorCode::RefreshUnsupported.into());
         }
         let service = Arc::clone(self);
-        self.session(client, async move { service.run_refresh(&group).await }).await
+        self.session(turn, async move { service.run_refresh(&group).await }).await
     }
 
     async fn run_refresh(&self, group: &Arc<Group>) -> Result<RefreshResponse, ApiError> {
@@ -514,27 +598,41 @@ impl Service {
         let mut fields = audit_fields("refresh", Some(&session), group, Some(epoch), &ids);
         self.db(|db| db.start(&session, &fields))?;
         let mut fleet = fleet(&self.signers, Arc::clone(group)).key_limit(self.key_limit);
+        // Before this refresh starts, an interrupted one ends. The audit record then needs the new epoch.
+        self.complete(&mut fleet, &mut fields).await?;
         let result = fleet.refresh(&session, &self.db).await;
         if let Ok(record) = &result {
             set(&mut fields, "key_epoch", record.key_epoch);
             self.db(|db| db.set_record(record))?;
         }
-        self.finish(&session, fields, result.as_ref().err(), None)?;
+        self.finish(&session, fields, result.as_ref().err(), &Trace::Nothing)?;
         let record = result?;
         let statuses = fleet.statuses(&new_session()?).await;
         let backups_missing = fleet.backups_missing(&statuses, &record.generation.0);
         Ok(RefreshResponse { record, backups_missing })
     }
 
+    /// Completes an interrupted creation or refresh of this key group if the signer nodes allow it.
+    async fn complete(&self, fleet: &mut Fleet, fields: &mut Value) -> Result<(), ApiError> {
+        let key_id = fields.get("key_id").and_then(Value::as_str).unwrap_or_default();
+        if self.db(|db| db.key(key_id))?.is_some_and(|row| row.pending)
+            && let Ok(record) = fleet.import(&self.db).await
+        {
+            self.db(|db| db.set_record(&record))?;
+            set(fields, "key_epoch", record.key_epoch);
+        }
+        Ok(())
+    }
+
     async fn purge(
         self: &Arc<Self>,
-        client: &str,
+        turn: Turn<'_>,
         key_id: &str,
         request: &SuiteRequest,
     ) -> Result<Hash, ApiError> {
         let (_, _, group) = self.key(key_id, Some(&request.suite_id))?;
         let service = Arc::clone(self);
-        self.session(client, async move { service.run_purge(&group).await }).await
+        self.session(turn, async move { service.run_purge(&group).await }).await
     }
 
     async fn run_purge(&self, group: &Arc<Group>) -> Result<Hash, ApiError> {
@@ -545,7 +643,7 @@ impl Service {
         // A purge has no session on the wire. This value only names the open entry until the audit record.
         let entry = new_session()?;
         let ids: Vec<_> = (1..=group.n).collect();
-        let fields = audit_fields("purge", None, group, Some(epoch), &ids);
+        let mut fields = audit_fields("purge", None, group, Some(epoch), &ids);
         self.db(|db| db.start(&entry, &fields))?;
         let mut fleet = fleet(&self.signers, Arc::clone(group));
         let result = fleet.purge(&self.db).await.and_then(|purged| {
@@ -557,19 +655,23 @@ impl Service {
             }
         });
         // The step before a purge can complete an interrupted refresh.
-        if self.db(|db| db.key(&group.key_id))?.is_some_and(|row| row.pending)
-            && let Ok(record) = fleet.import(&self.db).await
-        {
-            self.db(|db| db.set_record(&record))?;
-        }
-        self.finish(&entry, fields, result.as_ref().err(), None)?;
+        self.complete(&mut fleet, &mut fields).await?;
+        self.finish(&entry, fields, result.as_ref().err(), &Trace::Nothing)?;
         result
     }
 
-    async fn read(self: &Arc<Self>, key_id: &str, nonce: Option<[u8; 32]>) -> Result<Vec<u8>, ApiError> {
+    async fn read(&self, turn: Turn<'_>, key_id: &str, nonce: Option<[u8; 32]>) -> Result<Vec<u8>, ApiError> {
         let (_, record, group) = self.key(key_id, None)?;
         let Some(nonce) = nonce else { return wire::encode(&record) };
-        let statuses = fleet(&self.signers, group).statuses(&nonce).await;
+        drop(turn.place);
+        let place = place(&self.places(turn.client)?.statuses).await?;
+        let mut fleet = fleet(&self.signers, group);
+        // The signer nodes answer even if the client leaves, so the place stays taken until then.
+        let task = tokio::spawn(async move {
+            let _place = place;
+            fleet.statuses(&nonce).await
+        });
+        let statuses = task.await.map_err(|_| ErrorCode::Internal)?;
         let signer_status = statuses.into_iter().map(|status| status.envelope).collect();
         wire::encode(&ReadResponse { record, signer_status })
     }

@@ -219,6 +219,15 @@ impl<'a> Claims<'a> {
         ])
     }
 
+    /// Checks the times of the token against the clock and the longest permitted lifetime. REQ-AUTH-028, 033
+    pub fn check_times(&self, now: u64, max_lifetime: u64) -> Result<(), TokenError> {
+        first_failure(&[
+            (self.exp.saturating_sub(now) <= max_lifetime, "lifetime"),
+            (self.iat <= now.saturating_add(MAX_CLOCK_SKEW), "iat"),
+            (self.iat < self.exp && self.exp - self.iat <= max_lifetime, "lifetime"),
+        ])
+    }
+
     #[must_use]
     pub fn approval(self) -> Approval {
         Approval { iss: self.iss, jti: self.jti, exp: self.exp }
@@ -255,16 +264,11 @@ pub fn verify(
     verified.map_err(|_| invalid("signature"))?;
     first_failure(&[(claims.aud == policy.audience, "aud")])?;
     claims.check(request, clock.now)?;
-    first_failure(&[
-        (claims.exp.saturating_sub(clock.now) <= policy.max_lifetime, "lifetime"),
-        (claims.iat <= clock.now.saturating_add(MAX_CLOCK_SKEW), "iat"),
-        // REQ-AUTH-033
-        (claims.iat < claims.exp && claims.exp - claims.iat <= policy.max_lifetime, "lifetime"),
-        (
-            clock.restored_at.is_none_or(|restored| claims.iat > restored.saturating_add(MAX_CLOCK_SKEW)),
-            "iat before restore",
-        ),
-    ])?;
+    claims.check_times(clock.now, policy.max_lifetime)?;
+    first_failure(&[(
+        clock.restored_at.is_none_or(|restored| claims.iat > restored.saturating_add(MAX_CLOCK_SKEW)),
+        "iat before restore",
+    )])?;
     Ok(claims.approval())
 }
 

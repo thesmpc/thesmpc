@@ -65,6 +65,9 @@ All six findings are fixed. After each fix the reproduction no longer worked, an
   milliseconds.
 - **Remaining effect:** a signer node accepts 1024 connections from one coordinator, so more than three hostile clients
   together could still use up those.
+- **Correction:** this finding was not complete. A review of version 1.3.0 showed that one client was enough, with
+  requests that need no session, for example for a check of the audit records. Version 1.3.1 limits them for each
+  client (REQ-SEC-035, REQ-AUD-012), and `probe_coordinator_load.py` repeats the attack against each endpoint.
 
 ### 6. Medium: a client moved healthy signer nodes to the end for every key group
 

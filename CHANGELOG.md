@@ -1,7 +1,35 @@
 # Changes
 
-Nobody released a version before 1.3.0. All programs and the Python client have the same version number. The version of the protocol is separate. It
-is 1.1 in all versions below, so their messages, key groups and backup files are compatible.
+Nobody released a version before 1.3.1. All programs and the Python client have the same version number. The version of
+the protocol is separate. It is 1.1 in all versions below, so their messages, key groups and backup files are
+compatible.
+
+## 1.3.1 (2026-12-25)
+
+Repairs defects that a review of version 1.3.0 found in the coordinator. Update the coordinator. The signer nodes, the
+tools and the Python client work the same as in version 1.3.0.
+
+Changes that you can notice:
+
+- One client has at most 16 places for requests that read the database, and 16 for the signed status. A request that
+  finds no place within 10 seconds ends with `ERR_SESSION_LIMIT`.
+- The coordinator refuses an approval token whose lifetime is longer than 30 days. The new setting
+  `max_token_lifetime_seconds` changes this limit.
+- If every asked signer node refuses the approval tokens, `token_consumed` is false, and you can use the tokens again.
+- Two equal tokens in one request give `ERR_AUTH_TOKEN_REPLAYED`, and the token stays unused.
+
+Repairs:
+
+- One client with hundreds of connections could stop the signatures of all other clients with checks of the audit
+  records, and slow them with requests for a key record or the signed status.
+- The coordinator forgot a used token when it expired. If the clock of the host then moved back, it could accept the
+  token again. It now keeps the token for one more day.
+- A forged token could stay in the database without an end, or block a real token with the same name.
+- A fault at the start of a creation could keep the name of the key group until the next start of the coordinator.
+- The audit record of a purge or a refresh could contain the old epoch, if the request also completed an interrupted
+  refresh.
+- The coordinator writes no core file, because it would contain the private key of its certificate.
+- The compose example creates the file of each master key with access for its owner only.
 
 ## 1.3.0 (2026-12-25)
 

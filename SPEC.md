@@ -1,6 +1,6 @@
 # THESMPC specification, protocol version 1.1
 
-This is revision 7 (2026-12-25) of the normative specification. The number 1.1 is the version of the protocol, and the
+This is revision 8 (2026-12-25) of the normative specification. The number 1.1 is the version of the protocol, and the
 signed data contain it, for example in `THESMPC-v1.1-envelope`. The programs have their own version numbers.
 
 Normative Standards:
@@ -257,6 +257,9 @@ REQ-ARCH-021: Each signer node shall read one policy file for each key group fro
 REQ-ARCH-022: Each policy shall define `key_id`, `suite_id`, `t`, the ordered roster, the approvers, the required approval count, the rate limit, and the maximum token lifetime.
 
 REQ-ARCH-032: Each policy shall define the service name that REQ-AUTH-012 compares with the `aud` claim.
+
+REQ-ARCH-033: WHEN a create request starts, the coordinator shall reserve its `key_id` and record the open session in one storage transaction.
+- Why: a fault between the two steps kept the `key_id` until the next start of the coordinator.
 
 REQ-ARCH-023: The roster shall map each participant ID to one signer name and its pinned identity public keys.
 
@@ -537,8 +540,8 @@ REQ-SIGN-035: WHILE a key group has fewer than 100 active nonce pairs, the signe
 
 REQ-SIGN-036: IF fewer than `t` signer nodes answer Round 1 before the session timeout, THEN the coordinator shall return `ERR_SIGNERS_UNAVAILABLE`.
 
-REQ-SIGN-037: WHEN a session fails, the coordinator shall state in the `token_consumed` error field whether Round 2 started.
-- Why: a failure after Round 2 starts consumes the approval token. The caller then needs a new approval.
+REQ-SIGN-037: WHEN a session fails, the coordinator shall state in the `token_consumed` error field whether its records keep the tokens as consumed.
+- Why: a failure after the start of Round 2 usually consumes the approval tokens, and the caller then needs new ones. REQ-AUTH-035 defines the exception.
 
 REQ-SIGN-038: The coordinator shall store each released signature under its `key_id` and each token `iss` and `jti` pair until the last token expires.
 
@@ -611,7 +614,8 @@ REQ-AUTH-012: IF the token `aud` claim differs from the service name of the poli
 REQ-AUTH-013: IF the token `exp` claim exceeds the local UTC clock by more than the maximum token lifetime, THEN the signer node shall reject the token.
 - Why: without this limit the stored token list has no maximum size.
 
-REQ-AUTH-014: WHEN the coordinator starts Round 2, the coordinator shall record the `key_id`, `iss`, and `jti` of each token as consumed until token expiry.
+REQ-AUTH-014: WHEN the coordinator starts Round 2, the coordinator shall record the `key_id`, `iss`, and `jti` of each token as consumed until 24 hours after token expiry.
+- Why: the clock of a host can move back. A deleted record would then permit a second use of the token.
 
 REQ-AUTH-015: IF a signing request repeats a consumed `iss` and `jti` pair of its `key_id`, THEN the coordinator shall return `ERR_AUTH_TOKEN_REPLAYED` without contacting a signer node.
 - Why: each signer node knows only the tokens that it saw. In a 2-of-5 group, a second quorum can contain none of the first signer nodes.
@@ -668,6 +672,18 @@ REQ-AUTH-033: IF the time from `iat` to `exp` is not positive or exceeds the max
 
 REQ-AUTH-034: IF a post-quantum policy names fewer ML-DSA-65 approvers than the required approval count, THEN the signer node shall reject the policy file.
 - Why: only ML-DSA-65 tokens count for these suites, so nobody could ever approve a signature.
+
+REQ-AUTH-035: IF each signer node of Round 2 refuses the tokens before their use, THEN the coordinator shall delete the consumed records of that session.
+- These refusals are `ERR_AUTH_TOKEN_INVALID`, `ERR_AUTH_TOKEN_CLASSICAL_DISALLOWED`, `ERR_APPROVALS_INSUFFICIENT`, and `ERR_RATE_LIMIT_EXCEEDED`. After any other answer, or without an answer, the records stay.
+- Why: the coordinator cannot verify a token. A client that knew the next `iss` and `jti` pair could block the real token with a forged one.
+- Why: at least one signer node of each quorum is honest. It made no signature, so no complete signature exists.
+
+REQ-AUTH-036: IF a token has an `iat` more than 60 seconds ahead or a wrong lifetime, THEN the coordinator shall return `ERR_AUTH_TOKEN_INVALID` before Round 1.
+- A lifetime is wrong if the time from `iat` to `exp` is not positive, or exceeds the configured maximum. The default maximum is 30 days.
+- Why: a forged token with a late `exp` stayed in the storage of the coordinator without an end.
+
+REQ-AUTH-037: IF two tokens of a signing request have the same `iss` and `jti`, THEN the coordinator shall return `ERR_AUTH_TOKEN_REPLAYED` before Round 1.
+- Why: the signer nodes refuse such a request, and the session would use up the token.
 
 ### 8.1 Approval Token Claims
 
@@ -848,6 +864,12 @@ REQ-SEC-033: WHEN a server starts, the server shall raise its soft limit for ope
 REQ-SEC-034: IF the command `smpc-signer rotate-cert` fails, THEN the local storage shall contain the same certificate and private key as before.
 - Why: a certificate without its private key would stop the signer node at its next start.
 
+REQ-SEC-035: The coordinator shall serve at most 16 requests of one client that read its storage, and at most 16 that read the signed status, at the same time.
+- A further request waits for up to 10 seconds, and then the coordinator returns `ERR_SESSION_LIMIT`. A session has its own limit in REQ-SIGN-046.
+- Why: such requests need no session. Hundreds of them from one client made the signatures of another client slow, or stopped them.
+
+REQ-SEC-036: The coordinator shall disable OS core dumps via `RLIMIT_CORE = 0` before it opens its TLS private key.
+
 ### 10.1 Backup and Restore
 
 - Why: backups are the only way to recover. If more than `n` minus `t` signer nodes lose their storage without a backup, the group key is lost permanently.
@@ -917,6 +939,12 @@ REQ-AUD-010: WHEN a caller sends a 32-byte nonce, the signer node shall sign tha
 
 REQ-AUD-011: The commands `smpc-signer audit export` and `smpc-coordinator audit export` shall write every audit record as one JSON line.
 - Why: an auditor can then calculate the hash chain with other software.
+
+REQ-AUD-012: The coordinator shall check its audit chain for one request at a time, in the order of arrival, with at most one waiting request of each client.
+- A further request of a client waits as in REQ-SEC-035.
+- Why: the work grows with the number of records. Parallel checks of one client stopped the signatures of every other client.
+
+REQ-AUD-013: WHEN a purge or refresh request completes an interrupted refresh, its audit record shall contain the new `key_epoch`.
 
 ---
 
@@ -1075,8 +1103,8 @@ Every error response shall return the HTTP status below with JSON `{"error_code"
 | `ERR_INVALID_PARAMS` | 400 | REQ-ARCH-007, 008, 010, 014, REQ-CRYP-003 (no `suite_id`), REQ-SIGN-012 to 014, 029, 030, 043, 044 |
 | `ERR_UNKNOWN_SUITE` | 400 | REQ-CRYP-003 |
 | `ERR_PAYLOAD_TOO_LARGE` | 413 | REQ-CRYP-005, 016 |
-| `ERR_AUTH_TOKEN_INVALID` | 403 | REQ-AUTH-004 to 007, 011 to 013, 027 to 029, 032, REQ-BKP-007 |
-| `ERR_AUTH_TOKEN_REPLAYED` | 409 | REQ-AUTH-009, 015 |
+| `ERR_AUTH_TOKEN_INVALID` | 403 | REQ-AUTH-004 to 007, 011 to 013, 027 to 029, 032, 033, 036, REQ-BKP-007 |
+| `ERR_AUTH_TOKEN_REPLAYED` | 409 | REQ-AUTH-009, 015, 037 |
 | `ERR_AUTH_TOKEN_CLASSICAL_DISALLOWED` | 403 | REQ-AUTH-003 |
 | `ERR_RATE_LIMIT_EXCEEDED` | 429 | REQ-AUTH-010 |
 | `ERR_NONCE_STATE_INVALID` | 409 | REQ-SIGN-016, 031, 040, 041 |
@@ -1087,7 +1115,7 @@ Every error response shall return the HTTP status below with JSON `{"error_code"
 | `ERR_REFRESH_ABORTED` | 502 | REQ-REFR-005, 007, REQ-DKG-009, 016, 027, 029, 043, 046 in a refresh session |
 | `ERR_BACKUP_REQUIRED` | 409 | REQ-REFR-018, 023 |
 | `ERR_SESSION_TIMEOUT` | 504 | REQ-SIGN-003 |
-| `ERR_SESSION_LIMIT` | 429 | REQ-DKG-044, 045, REQ-SIGN-046 |
+| `ERR_SESSION_LIMIT` | 429 | REQ-DKG-044, 045, REQ-SIGN-046, REQ-SEC-035, REQ-AUD-012 |
 | `ERR_CHEATER_DETECTED` | 502 | REQ-AUD-007, REQ-SIGN-026 |
 | `ERR_CLIENT_FORBIDDEN` | 403 | REQ-AUTH-019 |
 | `ERR_APPROVALS_INSUFFICIENT` | 403 | REQ-AUTH-021, 023 |
@@ -1446,3 +1474,17 @@ Revision 7 opens the coordinator. It changes no program and no message.
 | The source code of the coordinator was closed, so nobody outside could check its behavior. | One open repository. Section 1.3, REQ-LANG-003, 020 to 024, D10 |
 | The shared model and the self-hosted model had different rules for one product. | The customer runs every component. Section 1.2, REQ-ARCH-018 to 020, D1, D8 |
 | The documentation could not describe the coordinator. | REQ-OPS-022, REQ-OPS-023 |
+
+### Revision 8
+
+A review of version 1.3.0 found six defects in the coordinator. No message of the protocol changes.
+
+| Finding in revision 7 | Result |
+| :--- | :--- |
+| Requests that need no session had no limit. One client could stop or slow the signatures of every other client. | REQ-SEC-035, REQ-AUD-012 |
+| The coordinator forgot a used token at its expiry, so a clock that moved back could permit a second use. | REQ-AUTH-014 |
+| A forged token could stay in the storage without an end, and it could block a real token with the same name. | REQ-AUTH-035, 036, REQ-SIGN-037 |
+| Two equal tokens in one request started a session and used up the token. | REQ-AUTH-037 |
+| A fault at the start of a creation could keep the `key_id` until the next start of the coordinator. | REQ-ARCH-033 |
+| The audit record of a purge or refresh could contain the epoch before an interrupted refresh. | REQ-AUD-013 |
+| A core file of the coordinator could contain its TLS private key. | REQ-SEC-036 |

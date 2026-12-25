@@ -34,6 +34,7 @@ listen = "0.0.0.0:8443"
 data_dir = "/var/lib/smpc-coordinator"
 max_sessions = 256          # the default, for each client
 key_session_seconds = 60    # the default, and the largest value
+max_token_lifetime_seconds = 2592000    # the default, 30 days
 
 [[signer]]                  # one entry for each signer node
 address = "signer-1.example.com:7443"
@@ -49,6 +50,13 @@ key_ids = ["release-signing"]
 The operations are `init` (create a key group), `sign`, `refresh` (which includes the purge), `read` and `audit`. Give
 a client only what it needs. Reserve `init` and `refresh` for operators.
 
+The coordinator refuses an approval token that is valid for longer than `max_token_lifetime_seconds`. If the policy of a
+key group permits a longer lifetime, raise this value too.
+
+One client can use at most `max_sessions` sessions, 16 requests that read the database, and 16 requests for the signed
+status at the same time. The coordinator checks its audit records for one request at a time. A request that finds no
+place within 10 seconds ends with `ERR_SESSION_LIMIT`.
+
 ```console
 runuser -u smpc-coordinator -- smpc-coordinator setup --bundle /var/lib/smpc-coordinator/coordinator-1.json
 systemctl enable --now smpc-coordinator
@@ -59,7 +67,7 @@ trust the wrong coordinator, so compare its hash over a second channel. The coor
 at the start, so restart it after each change. A restart lets open requests finish.
 
 Copy the database `/var/lib/smpc-coordinator` with your usual backup while the service is stopped. It contains the
-audit records and the stored signatures.
+audit records, the stored signatures and the names of the used approval tokens.
 
 ## Add a key group
 
@@ -95,7 +103,9 @@ fingerprint in the first bundle, which is the old one.
 ## Restore the coordinator
 
 The coordinator holds no key, so a new one can take its place. You lose its audit records and stored signatures if
-you have no copy of its database.
+you have no copy of its database. It also forgets which approval tokens were used, or those since the copy. The signer
+nodes still know them. If `2t` is not greater than `n`, wait until the old tokens have expired before you start the new
+coordinator, because other signer nodes could accept such a token once more for the same digest.
 
 1. Install it with the same `[[signer]]` entries. Run `setup`, and give the new fingerprint to every signer node and
    every client.

@@ -276,12 +276,13 @@ before it, so a later change is visible.
 ## Error codes
 
 A signing error says in `token_consumed` if the tokens were used. If they were, ask every approver for a new token before
-you try again. The coordinator marks the tokens as used before the first signer node checks them.
+you try again. The coordinator marks the tokens as used before the first signer node checks them. If every asked signer
+node refuses them, the coordinator removes the mark.
 
 | Code | What to do |
 | :--- | :--- |
 | `ERR_AUTH_TOKEN_INVALID` | The token has expired, or it is for another digest, suite or key group. If a signer node refused it, its log has the event `token_rejected` with the reason, for example a wrong service name or a wrong clock. |
-| `ERR_AUTH_TOKEN_REPLAYED` | The token was used already. If the connection broke, read the result with `stored_signature`. Otherwise ask for a new token. |
+| `ERR_AUTH_TOKEN_REPLAYED` | The token was used already, or it is twice in the request. If the connection broke, read the result with `stored_signature`. Otherwise ask for a new token. |
 | `ERR_AUTH_TOKEN_CLASSICAL_DISALLOWED` | The PQ and hybrid suites accept only approvals with ML-DSA-65. |
 | `ERR_APPROVALS_INSUFFICIENT` | Too few approvers signed. Collect new tokens from all of them and send the tokens together. |
 | `ERR_RATE_LIMIT_EXCEEDED` | The policy limits the number of signatures. Wait for the end of the window, then ask for new tokens. |
@@ -289,7 +290,7 @@ you try again. The coordinator marks the tokens as used before the first signer 
 | `ERR_SIGNERS_UNAVAILABLE` | Too few signer nodes answer. Signing needs `t` of them. A creation, a refresh and a purge need all `n`. |
 | `ERR_SESSION_TIMEOUT` | The signer nodes were too slow. Check the load and the network of your nodes. |
 | `ERR_NONCE_POOL_EXHAUSTED` | 100 signatures of this key group are in progress at a signer node. Try again after a moment. |
-| `ERR_SESSION_LIMIT` | Too many sessions are open, or an earlier creation has not expired yet. Try again after 60 seconds. |
+| `ERR_SESSION_LIMIT` | Too many sessions or requests of this client are open, or an earlier creation has not expired yet. Try again after 60 seconds. |
 | `ERR_REFRESH_ACTIVE` | A refresh runs. Try again. |
 | `ERR_DKG_ABORTED`, `ERR_REFRESH_ABORTED` | A signer node refused a step or did not answer. If `disputed_participants` has two numbers, the first node accuses the second one, and the coordinator cannot tell which one is right. Read the logs of both, and try again after 60 seconds. |
 | `ERR_CHEATER_DETECTED` | One signer node sent an invalid share or signature. `offending_participant` is its position in the policy file, starting with 1. Stop that node and investigate its host. |

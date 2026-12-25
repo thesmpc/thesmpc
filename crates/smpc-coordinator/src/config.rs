@@ -14,6 +14,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// 10 years. SQLite has signed integers, and the sum with the time of the clock must fit.
+const MAX_TOKEN_LIFETIME: u64 = 3650 * 86400;
+
 /// A relative path starts at the directory of the configuration file.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +30,9 @@ pub struct Config {
     /// The time limit of one creation or refresh. A signer node ends such a session after 60 seconds. REQ-DKG-036
     #[serde(default = "default_key_session")]
     pub key_session_seconds: u64,
+    /// No policy of the signer nodes may permit a longer lifetime of an approval token. REQ-AUTH-036
+    #[serde(default = "default_token_lifetime")]
+    pub max_token_lifetime_seconds: u64,
     #[serde(rename = "signer", default)]
     signers: Vec<SignerFile>,
     #[serde(rename = "client", default)]
@@ -93,6 +99,11 @@ const fn default_sessions() -> u32 {
     256
 }
 
+/// 30 days
+const fn default_token_lifetime() -> u64 {
+    30 * 86400
+}
+
 const fn default_key_session() -> u64 {
     KEY_SESSION_LIMIT.as_secs()
 }
@@ -109,6 +120,9 @@ impl Config {
         }
         if !(1..=KEY_SESSION_LIMIT.as_secs()).contains(&config.key_session_seconds) {
             return Err(place(&"key_session_seconds is not from 1 to 60"));
+        }
+        if !(1..=MAX_TOKEN_LIFETIME).contains(&config.max_token_lifetime_seconds) {
+            return Err(place(&"max_token_lifetime_seconds is not from 1 to 315360000"));
         }
         Ok(config)
     }

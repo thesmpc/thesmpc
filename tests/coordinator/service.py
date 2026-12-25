@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 import signal
 import socket
+import sqlite3
 import ssl
 import subprocess
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -146,6 +148,15 @@ class Service:
 
     def records(self) -> list[JSON]:
         return [json.loads(line) for line in self.run("audit", "export").stdout.split("\n")[:-1]]
+
+    def rows(self, table: str) -> int:
+        with closing(sqlite3.connect(self.data / "coordinator.db")) as db:
+            return int(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0])  # noqa: S608
+
+    def change(self, statement: str) -> None:
+        """Change the database beside the service. A trigger can let one step of the service fail."""
+        with closing(sqlite3.connect(self.data / "coordinator.db", timeout=20)) as db, db:
+            db.execute(statement)
 
 
 class Participant(RemoteSigner):

@@ -22,8 +22,9 @@ SP 800-38D (AES-GCM), but no laboratory has validated this code.
 
 An approval token authorizes one message digest. If `2t` is not greater than `n`, two groups of `t` signer nodes can
 have no node in common, and a dishonest coordinator can then obtain one signature from each of them with the same
-tokens. With `t` minus 1 dishonest signer nodes it can obtain up to `n` minus `t` plus 1 signatures. All of them
-cover the digest that your approvers approved.
+tokens. The same can happen with an honest coordinator that lost its database or started from an old copy, because it
+has forgotten the used tokens. With `t` minus 1 dishonest signer nodes a dishonest coordinator can obtain up to `n`
+minus `t` plus 1 signatures. All of them cover the digest that your approvers approved.
 
 ## What only a new key group can repair
 

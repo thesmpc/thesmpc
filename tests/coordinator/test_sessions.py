@@ -675,7 +675,7 @@ def test_larger_groups(world: World, suite: str, t: int, n: int) -> None:
 
 
 def test_an_expired_token_leaves_the_database(world: World) -> None:
-    """REQ-SIGN-038, REQ-AUTH-014: the signature and the token go when the token expires, and not before."""
+    """REQ-SIGN-038, REQ-AUTH-014: the signature goes when the token expires, and not before. The token stays longer."""
     service, client = world.real(FROST, 2, 2)
     client.init()
     now = int(time.time())
@@ -690,12 +690,7 @@ def test_an_expired_token_leaves_the_database(world: World) -> None:
     service.stop()
     wait_until(lambda: time.time() > now + 4)
     service.start()
-
-    def rows(table: str) -> int:
-        with sqlite3.connect(service.data / "coordinator.db") as db:
-            return int(db.execute(f"SELECT count(*) FROM {table}").fetchone()[0])  # noqa: S608
-
-    wait_until(lambda: (rows("tokens"), rows("signatures")) == (1, 1))
+    wait_until(lambda: (service.rows("tokens"), service.rows("signatures")) == (2, 1))
     rejects("ERR_SIGNATURE_NOT_FOUND", 404, client.get, stored)
     rejects("ERR_AUTH_TOKEN_INVALID", 403, client.sign, DIGEST, [used])
     assert client.get("/v1/keys/key-1/signatures?iss=alice&jti=kept") == kept

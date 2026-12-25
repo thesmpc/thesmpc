@@ -18,6 +18,10 @@ use std::{
 };
 
 const SCHEMA_VERSION: i64 = 1;
+/// How long a used token stays known after its expiry. It covers a clock that moves back. REQ-AUTH-014
+const TOKEN_MARGIN: u64 = 86400;
+/// The number of audit records of one read. Between two reads SQLite can shorten its log file.
+const AUDIT_BATCH: u64 = 1000;
 const FILE_NAME: &str = "coordinator.db";
 
 const SCHEMA: &str = "
@@ -59,10 +63,17 @@ fn storage(error: impl std::fmt::Display) -> ApiError {
     ErrorCode::StorageSync.into()
 }
 
-fn connect(path: &Path, flags: OpenFlags) -> Result<Connection, String> {
+fn open(path: &Path, flags: OpenFlags) -> Result<Connection, String> {
     let wrong = |error: rusqlite::Error| format!("{}: {error}", path.display());
     let db = Connection::open_with_flags(path, flags).map_err(wrong)?;
     db.busy_timeout(Duration::from_secs(5)).map_err(wrong)?;
+    Ok(db)
+}
+
+/// Opens the database for changes, with settings that keep a commit after a loss of power.
+fn connect(path: &Path, flags: OpenFlags) -> Result<Connection, String> {
+    let wrong = |error: rusqlite::Error| format!("{}: {error}", path.display());
+    let db = open(path, flags)?;
     db.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA secure_delete = ON;")
         .map_err(wrong)?;
     let journal: String = db.pragma_query_value(None, "journal_mode", |row| row.get(0)).map_err(wrong)?;
@@ -111,6 +122,33 @@ fn key_row(row: &Row<'_>) -> rusqlite::Result<KeyRow> {
         record: record.map(|text| serde_json::from_str(&text)).transpose().map_err(json)?,
         pending: row.get::<_, Option<String>>("pending")?.is_some(),
     })
+}
+
+/// What a session leaves in the database besides its audit record.
+pub enum Trace<'a> {
+    Nothing,
+    /// A signature, and the time when its last token expires.
+    Signature(&'a SignatureRecord, u64),
+    /// Tokens that every asked signer node refused before their use. REQ-AUTH-035
+    Unused(&'a str, &'a [Approval]),
+}
+
+fn insert_key(db: &Connection, row: &KeyRow) -> Result<(), ApiError> {
+    let signers = serde_json::to_string(&row.signers).map_err(storage)?;
+    // A row without a record and without confirmations is the rest of an attempt that ended.
+    let sql = "INSERT INTO key_groups(key_id, suite_id, t, signers, policy_hash) VALUES (?1, ?2, ?3, ?4, ?5)
+        ON CONFLICT DO UPDATE SET suite_id = ?2, t = ?3, signers = ?4, policy_hash = ?5
+        WHERE record IS NULL AND pending IS NULL";
+    let values = params![row.key_id, row.suite_id, row.t, signers, row.policy_hash];
+    match db.execute(sql, values).map_err(storage)? {
+        1 => Ok(()),
+        _ => Err(ErrorCode::KeyExists.into()),
+    }
+}
+
+fn insert_session(db: &Connection, session: &SessionId, fields: &Value) -> Result<(), ApiError> {
+    let sql = "INSERT INTO open_sessions(session_id, fields) VALUES (?1, ?2)";
+    db.execute(sql, params![session, fields.to_string()]).map(drop).map_err(storage)
 }
 
 /// The result of a check of the complete audit chain.
@@ -182,17 +220,18 @@ impl Db {
         query.query_map([], key_row).and_then(Iterator::collect).map_err(storage)
     }
 
-    /// Reserves a `key_id` for a creation or an import. REQ-ARCH-012
+    /// Reserves a `key_id` for an import. REQ-ARCH-012
     pub fn insert_key(&self, row: &KeyRow) -> Result<(), ApiError> {
-        let signers = serde_json::to_string(&row.signers).map_err(storage)?;
-        let sql =
-            "INSERT INTO key_groups(key_id, suite_id, t, signers, policy_hash) VALUES (?1, ?2, ?3, ?4, ?5)
-            ON CONFLICT DO NOTHING";
-        let values = params![row.key_id, row.suite_id, row.t, signers, row.policy_hash];
-        match self.lock().execute(sql, values).map_err(storage)? {
-            1 => Ok(()),
-            _ => Err(ErrorCode::KeyExists.into()),
-        }
+        insert_key(&self.lock(), row)
+    }
+
+    /// Reserves a `key_id` and records that its creation starts, or does neither. The caller makes sure that no
+    /// other creation of this key group runs. REQ-ARCH-012, 033
+    pub fn start_create(&self, row: &KeyRow, session: &SessionId, fields: &Value) -> Result<(), ApiError> {
+        self.transaction(|tx| {
+            insert_key(tx, row)?;
+            insert_session(tx, session, fields)
+        })
     }
 
     /// Frees a `key_id` whose creation ended before any signer node could commit.
@@ -205,7 +244,10 @@ impl Db {
     pub fn set_record(&self, record: &KeyRecord) -> Result<(), ApiError> {
         let text = serde_json::to_string(record).map_err(storage)?;
         let sql = "UPDATE key_groups SET record = ?2, pending = NULL WHERE key_id = ?1";
-        self.lock().execute(sql, params![record.key_id, text]).map(drop).map_err(storage)
+        match self.lock().execute(sql, params![record.key_id, text]).map_err(storage)? {
+            1 => Ok(()),
+            _ => Err(ErrorCode::KeyNotFound.into()),
+        }
     }
 
     /// Tells if one of these tokens was consumed. REQ-AUTH-015
@@ -223,10 +265,9 @@ impl Db {
         Ok(false)
     }
 
-    /// Records that a create, refresh, or purge request starts.
+    /// Records that a refresh or purge request starts.
     pub fn start(&self, session: &SessionId, fields: &Value) -> Result<(), ApiError> {
-        let sql = "INSERT INTO open_sessions(session_id, fields) VALUES (?1, ?2)";
-        self.lock().execute(sql, params![session, fields.to_string()]).map(drop).map_err(storage)
+        insert_session(&self.lock(), session, fields)
     }
 
     /// Consumes the tokens of a signing session before Round 2. REQ-AUTH-014
@@ -246,19 +287,18 @@ impl Db {
                     return Err(ErrorCode::TokenReplayed.into());
                 }
             }
-            let sql = "INSERT INTO open_sessions(session_id, fields) VALUES (?1, ?2)";
-            tx.execute(sql, params![session, fields.to_string()]).map(drop).map_err(storage)
+            insert_session(tx, session, fields)
         })
     }
 
-    /// Writes the audit record of a session, and its signature if there is one, in one transaction.
-    /// REQ-AUD-001, REQ-SIGN-038
+    /// Writes the audit record of a session, and what else it leaves, in one transaction.
+    /// REQ-AUD-001, REQ-SIGN-038, REQ-AUTH-035
     pub fn finish(
         &self,
         session: &SessionId,
         fields: Value,
         error: Option<&ApiError>,
-        signature: Option<(&SignatureRecord, u64)>,
+        trace: &Trace<'_>,
     ) -> Result<(), ApiError> {
         let (outcome, offenders) = match error {
             None => ("COMPLETED", vec![]),
@@ -270,10 +310,21 @@ impl Db {
         };
         self.transaction(|tx| {
             tx.execute("DELETE FROM open_sessions WHERE session_id = ?1", [session]).map_err(storage)?;
-            if let Some((record, expires)) = signature {
-                let text = serde_json::to_string(record).map_err(storage)?;
-                let sql = "INSERT INTO signatures(session_id, record, expires) VALUES (?1, ?2, ?3)";
-                tx.execute(sql, params![session, text, expires]).map_err(storage)?;
+            match trace {
+                Trace::Nothing => {}
+                Trace::Signature(record, expires) => {
+                    let text = serde_json::to_string(record).map_err(storage)?;
+                    let sql = "INSERT INTO signatures(session_id, record, expires) VALUES (?1, ?2, ?3)";
+                    tx.execute(sql, params![session, text, expires]).map_err(storage)?;
+                }
+                Trace::Unused(key_id, approvals) => {
+                    let sql =
+                        "DELETE FROM tokens WHERE key_id = ?1 AND iss = ?2 AND jti = ?3 AND session_id = ?4";
+                    for approval in *approvals {
+                        tx.execute(sql, params![key_id, approval.iss, approval.jti, session])
+                            .map_err(storage)?;
+                    }
+                }
             }
             append(tx, ended(fields, outcome, &offenders))
         })
@@ -303,26 +354,40 @@ impl Db {
         self.lock().query_row(sql, [key_id, iss, jti], |row| row.get(0)).optional().map_err(storage)
     }
 
-    /// Deletes tokens and signatures after the last token of their session expired.
+    /// Deletes each signature after the last token of its session expired, and each token one day after its expiry.
+    /// REQ-SIGN-038, REQ-AUTH-014
     pub fn expire(&self, now: u64) -> Result<(), ApiError> {
         self.transaction(|tx| {
             tx.execute("DELETE FROM signatures WHERE expires <= ?1", [now]).map_err(storage)?;
             // A token stays while the signature of its session does, because the lookup needs it.
             let sql = "DELETE FROM tokens WHERE exp <= ?1
                 AND NOT EXISTS (SELECT 1 FROM signatures WHERE signatures.session_id = tokens.session_id)";
-            tx.execute(sql, [now]).map(drop).map_err(storage)
+            tx.execute(sql, [now.saturating_sub(TOKEN_MARGIN)]).map(drop).map_err(storage)
         })
     }
 
-    /// Reads every audit record in order with its own connection, so that sessions do not wait.
+    /// Reads the audit records that exist now, in order, until `visit` returns false. It uses its own connection
+    /// and reads in parts, so that sessions do not wait and the log file of SQLite does not grow. REQ-AUD-012
     pub fn each_audit_record(&self, mut visit: impl FnMut(&str, &Hash) -> bool) -> Result<(), String> {
-        let db = connect(&self.path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        let db = open(&self.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let wrong = |error: rusqlite::Error| error.to_string();
-        let mut query = db.prepare("SELECT record, hash FROM audit ORDER BY record_index").map_err(wrong)?;
-        let mut rows = query.query([]).map_err(wrong)?;
-        while let Some(row) = rows.next().map_err(wrong)? {
-            let (record, hash): (String, Hash) = (row.get(0).map_err(wrong)?, row.get(1).map_err(wrong)?);
-            if !visit(&record, &hash) {
+        let last = head(&db).map_err(wrong)?.count;
+        let sql =
+            "SELECT record_index, record, hash FROM audit WHERE record_index > ?1 AND record_index <= ?2
+            ORDER BY record_index LIMIT ?3";
+        let mut query = db.prepare(sql).map_err(wrong)?;
+        let mut done = 0;
+        while done < last {
+            let before = done;
+            let mut rows = query.query([done, last, AUDIT_BATCH]).map_err(wrong)?;
+            while let Some(row) = rows.next().map_err(wrong)? {
+                done = row.get(0).map_err(wrong)?;
+                let (record, hash): (String, Hash) = (row.get(1).map_err(wrong)?, row.get(2).map_err(wrong)?);
+                if !visit(&record, &hash) {
+                    return Ok(());
+                }
+            }
+            if done == before {
                 break;
             }
         }

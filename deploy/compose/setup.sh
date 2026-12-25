@@ -31,7 +31,7 @@ END
 create coordinator
 for i in 1 2 3; do
   mkdir -p "signer-$i/policies" "$KEYS/signer-$i"
-  openssl rand -hex 32 >"$KEYS/signer-$i/master-key"
+  (umask 077 && openssl rand -hex 32 >"$KEYS/signer-$i/master-key")
   docker run --rm -v "$KEYS/signer-$i":/key alpine:3.24 \
     sh -c 'chown -R 65532:65532 /key && chmod 500 /key && chmod 400 /key/master-key'
   cat >"signer-$i/signer.toml" <<END

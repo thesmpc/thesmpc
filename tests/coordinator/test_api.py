@@ -254,25 +254,17 @@ def test_sign_requests_have_limits(world: World) -> None:
 
 
 def test_one_consumed_token_blocks_no_other_key_group(world: World) -> None:
-    """REQ-AUTH-014, 015: the coordinator cannot verify a token, so a forged one must not block a real one."""
+    """REQ-AUTH-014, 015: the name of a used token counts only for its key group."""
     cluster = world.cluster
-    service, client = world.real(FROST, 2, 2)
-    first, group = client.init(), cluster.group
-    cluster.prepare(FROST, 2, 2, key_id="key-2")
-    for node in cluster.nodes:
-        node.stop()
-        node.start()
-    client.init()
-    # Someone who knows the next token ID signs a token for another key group with an own key.
-    mallory = Approver("alice")
-    forged = token(cluster.group, mallory, DIGEST, jti="next")
-    error = rejects("ERR_AUTH_TOKEN_INVALID", 403, client.sign, DIGEST, [forged])
-    assert error["token_consumed"] is True
-    cluster.group = group
-    check(group, first, client.sign(DIGEST, [token(group, cluster.approver, DIGEST, jti="next")]))
-    assert [record["outcome"] for record in service.records()] == [
-        "COMPLETED", "COMPLETED", "ERR_AUTH_TOKEN_INVALID", "COMPLETED",
-    ]  # fmt: skip
+    service, client = world.remote(FROST, 2, 2)
+    key, group = client.init(), cluster.group
+    used, end = "INSERT INTO tokens(key_id, iss, jti, exp, session_id) VALUES", int(time.time()) + 300
+    service.change(f"{used} ('key-2', 'alice', 'next', {end}, x'00'), ('key-1', 'bob', 'next', {end}, x'00')")
+    signed = client.sign(DIGEST, [token(group, cluster.approver, DIGEST, jti="next")])
+    check(group, key, signed)
+    service.change(f"{used} ('key-1', 'alice', 'other', {end}, x'00')")
+    other = token(group, cluster.approver, DIGEST, jti="other")
+    rejects("ERR_AUTH_TOKEN_REPLAYED", 409, client.sign, DIGEST, [other])
 
 
 def test_a_failed_node_is_last_only_for_its_key_group(world: World) -> None:

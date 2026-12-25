@@ -35,10 +35,10 @@ not, stop and download the file again.
 
 ```console
 sha512sum --check --ignore-missing SHA512SUMS
-tar -xzf thesmpc-1.3.0-$(uname -m)-linux.tar.gz
-export PATH="$PWD/thesmpc-1.3.0-$(uname -m)-linux:$PATH"
+tar -xzf thesmpc-1.3.1-$(uname -m)-linux.tar.gz
+export PATH="$PWD/thesmpc-1.3.1-$(uname -m)-linux:$PATH"
 python3 -m venv venv && . venv/bin/activate
-pip install "thesmpc-1.3.0-py3-none-any.whl[verify]"
+pip install "thesmpc-1.3.1-py3-none-any.whl[verify]"
 ```
 
 The hashes show a damaged download, but they do not prove where it comes from. The signature does. This command must

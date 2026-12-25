@@ -59,6 +59,8 @@ pub struct Fleet {
     failed: BTreeSet<u16>,
     /// The participants that hold a nonce pair for the current signing session.
     committed: BTreeSet<u16>,
+    /// True while a signer node can have used the tokens of the current signing session.
+    used: bool,
 }
 
 /// The verified status of one signer node.
@@ -207,6 +209,7 @@ impl Fleet {
             sign_limit: SIGN_SESSION_LIMIT,
             failed: BTreeSet::new(),
             committed: BTreeSet::new(),
+            used: false,
         }
     }
 
@@ -647,7 +650,7 @@ impl Fleet {
     ) -> Result<SignatureRecord, ApiError> {
         self.failed.clear();
         self.committed.clear();
-        let mut consumed = false;
+        self.used = false;
         let limit = self.sign_limit;
         let steps = async {
             let commits = if self.group.suite.has_frost() {
@@ -661,7 +664,7 @@ impl Fleet {
                 commits.iter().map(|commit| commit.id).collect()
             };
             before_round2(&quorum)?;
-            consumed = true;
+            self.used = true;
             self.sign_round2(session, key, digest, tokens, candidates, commits).await
         };
         let result = timeout(limit, steps).await.unwrap_or_else(|_| {
@@ -671,7 +674,7 @@ impl Fleet {
         if result.is_err() {
             self.sign_abort(session).await;
         }
-        result.map_err(|error| ApiError { token_consumed: consumed, ..error.session(session) })
+        result.map_err(|error| ApiError { token_consumed: self.used, ..error.session(session) })
     }
 
     /// The participants that failed in the last signing session while another one answered correctly. A caller
@@ -775,6 +778,7 @@ impl Fleet {
         let mut answers = Answers::default();
         let mut failure = Failure::default();
         let mut failed = Vec::new();
+        let mut unused = true;
         // A FROST quorum is fixed by its commit list. For the PQ-only suite the next candidate can help.
         let mut open: Box<dyn Iterator<Item = u16> + Send + '_> = if suite.has_frost() {
             Box::new(commits.iter().map(|commit| commit.id))
@@ -797,6 +801,7 @@ impl Fleet {
                             .map_err(|error| self.name(error))?;
                     }
                     Err(error) => {
+                        unused &= refused_tokens(&error);
                         failure.add(error);
                         failed.push(id);
                     }
@@ -808,6 +813,7 @@ impl Fleet {
             self.failed.extend(failed);
         }
         if answers.ids.len() < usize::from(self.group.t) {
+            self.used = !unused || !answers.ids.is_empty();
             return Err(failure.into_error());
         }
         let ed25519 = match &key.public.frost {
@@ -846,6 +852,14 @@ pub struct SigningKey<'a> {
     pub public: &'a GroupPublic,
     pub generation: Hash,
     pub epoch: u64,
+}
+
+/// Tells if a signer node refused a request because of its tokens. It checks them before it uses one. If every node
+/// of the session says so, at least one honest node did not sign, and no signature can exist. REQ-AUTH-035
+const fn refused_tokens(error: &CallError) -> bool {
+    use ErrorCode::{ApprovalsInsufficient, RateLimit, TokenClassical, TokenInvalid};
+    let CallError::Api(error) = error else { return false };
+    matches!(error.code, TokenInvalid | TokenClassical | ApprovalsInsufficient | RateLimit)
 }
 
 /// Names the participants that sent an invalid signature or signature share.

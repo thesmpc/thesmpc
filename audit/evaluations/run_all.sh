@@ -1,6 +1,6 @@
 #!/bin/sh
 # Run every audit probe of this repository inside the development container:
-#   scripts/dev.sh audit/evaluations/run_all.sh          the live probes (about 13 minutes)
+#   scripts/dev.sh audit/evaluations/run_all.sh          the live probes (about 16 minutes)
 #   scripts/dev.sh audit/evaluations/run_all.sh guards   also remove each guard and look for a failed test (some hours)
 # The probes start their own services, fill only the small file system of the container, and stop only what they
 # started. They cannot reach another installation. A probe prints PASS or FAIL for each claim with its evidence.
@@ -23,6 +23,7 @@ probe connection_flood
 probe full_disk & probe hostile_requests & probe long_run & probe hostile_clients & probe client_isolation &
 wait
 probe shared_limits
+probe coordinator_load
 probe parallel_clients
 probe speed
 if [ "${1:-}" = guards ]; then

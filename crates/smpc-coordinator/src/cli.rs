@@ -6,6 +6,7 @@ use crate::{
     service::{self, Service},
 };
 use clap::{Parser, Subcommand};
+use nix::sys::resource::{Resource, setrlimit};
 use smpc_crypto::encoding::to_hex;
 use smpc_proto::{
     HexArray, MAX_PUBLIC_BODY, VERSION, bundle::Bundle, files::write_file, log, policy::Policy,
@@ -18,6 +19,7 @@ use std::{
     sync::Arc,
 };
 use tokio::signal::unix::{SignalKind, signal};
+use zeroize::Zeroizing;
 
 const TLS_FILE: &str = "tls.pem";
 const NEXT_TLS_FILE: &str = "tls-next.pem";
@@ -86,6 +88,8 @@ fn text(error: impl std::fmt::Display) -> String {
 }
 
 fn run(config: &Config, command: &Command) -> Result<(), String> {
+    // A core file would contain the private key of the certificate. REQ-SEC-036
+    setrlimit(Resource::RLIMIT_CORE, 0, 0).map_err(text)?;
     match command {
         Command::Setup { bundle } => {
             let identity = new_certificate(config, TLS_FILE)?;
@@ -95,7 +99,11 @@ fn run(config: &Config, command: &Command) -> Result<(), String> {
         Command::Run => {
             let lock = std::fs::File::create(config.data_dir.join("lock")).map_err(text)?;
             lock.try_lock().map_err(|_| "another coordinator process uses this database".to_owned())?;
-            runtime()?.block_on(serve(config))
+            let runtime = runtime()?;
+            let result = runtime.block_on(serve(config));
+            // A check of the audit chain whose client left can still run. It only reads.
+            runtime.shutdown_background();
+            result
         }
         Command::ImportKey { policy } => runtime()?.block_on(import(config, policy)),
         Command::RotateCert { bundle: Some(bundle), .. } => {
@@ -148,7 +156,7 @@ fn write_bundle(config: &Config, identity: &TlsIdentity, path: &Path) -> Result<
 
 fn tls_identity(config: &Config) -> Result<TlsIdentity, String> {
     let path = config.data_dir.join(TLS_FILE);
-    let pem = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let pem = Zeroizing::new(std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?);
     TlsIdentity::from_pem(&pem, &pem)
 }
 
