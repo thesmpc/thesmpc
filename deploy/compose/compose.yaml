@@ -1,0 +1,54 @@
+# An evaluation with 3 signer nodes on one machine. README.md in this directory explains it.
+# Each signer node has its own network, and only the coordinator is in all of them.
+name: thesmpc-evaluation
+
+x-node: &node
+  image: thesmpc-evaluation
+  build: .
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  stop_grace_period: 15s
+
+x-signer: &signer
+  <<: *node
+  entrypoint: ["/smpc-signer"]
+  command: ["run"]
+  # The signer node locks its memory and refuses to start with a low limit.
+  ulimits: { memlock: -1, core: 0 }
+
+services:
+  signer-1:
+    <<: *signer
+    networks: [signer-1]
+    volumes: ["./signer-1:/etc/smpc-signer:ro", "signer-1:/data", "${KEYS:-/dev/shm/thesmpc}/signer-1:/key:ro"]
+  signer-2:
+    <<: *signer
+    networks: [signer-2]
+    volumes: ["./signer-2:/etc/smpc-signer:ro", "signer-2:/data", "${KEYS:-/dev/shm/thesmpc}/signer-2:/key:ro"]
+  signer-3:
+    <<: *signer
+    networks: [signer-3]
+    volumes: ["./signer-3:/etc/smpc-signer:ro", "signer-3:/data", "${KEYS:-/dev/shm/thesmpc}/signer-3:/key:ro"]
+  coordinator:
+    <<: *node
+    entrypoint: ["/smpc-coordinator"]
+    command: ["run"]
+    stop_grace_period: 75s
+    ulimits: { core: 0 }
+    networks: [signer-1, signer-2, signer-3, clients]
+    ports: ["127.0.0.1:${PORT:-8443}:8443"]
+    volumes: ["./coordinator:/etc/thesmpc:ro", "coordinator:/data"]
+
+networks:
+  signer-1: { internal: true }
+  signer-2: { internal: true }
+  signer-3: { internal: true }
+  clients:
+
+volumes:
+  signer-1:
+  signer-2:
+  signer-3:
+  coordinator:

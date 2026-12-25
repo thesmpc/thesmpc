@@ -1,0 +1,6 @@
+# RUSTSEC-2026-0620: the AVX-512 backend of curve25519-dalek 4.1.3 calculates wrong results. It exists only in
+# builds with a nightly compiler. The serial backend is not affected, and it is the same code on every processor.
+# The crate smpc-crypto does not compile without this setting.
+[build]
+rustflags = ["--cfg", "curve25519_dalek_backend=\"serial\""]
+rustdocflags = ["--cfg", "curve25519_dalek_backend=\"serial\""]

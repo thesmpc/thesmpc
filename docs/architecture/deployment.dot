@@ -1,0 +1,81 @@
+digraph deployment {
+  graph [dpi=300, rankdir=TB, newrank=true, fontname="IBM Plex Sans", fontsize=18, labelloc=t, labeljust=l, nodesep=0.45, ranksep=0.8, pad=0.25,
+    label=<<B>Deployment diagram for THESMPC: 2-of-3 key group, live environment</B><BR ALIGN="LEFT"/><BR/>>];
+  node [fontname="IBM Plex Sans", fontsize=12, shape=box, style="rounded,filled", margin="0.18,0.12"];
+  edge [fontname="IBM Plex Sans", fontsize=11, color="#444444", fontcolor="#333333", arrowsize=0.8];
+  subgraph cluster_network {
+    label=<<B>Business network</B><BR/><FONT POINT-SIZE="10">[Deployment Node: network of the customer]</FONT>>; labeljust=l; labelloc=t; style="solid"; color="#666666";
+    fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+    subgraph cluster_apphost {
+      label=<<B>Application server</B><BR/><FONT POINT-SIZE="10">[Deployment Node: Python 3.13]</FONT>>; labeljust=l; labelloc=t; style="solid"; color="#666666";
+      fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+      application [fillcolor="#999999", color="#8A8A8A", fontcolor="#ffffff",
+        label=<<B>Business application</B><BR/><FONT POINT-SIZE="10">[External Software System]</FONT><BR/><BR/>Calls THESMPC through<BR/>the Python client>];
+    }
+    subgraph cluster_coordhost {
+      label=<<B>Coordinator host</B><BR/><FONT POINT-SIZE="10">[Deployment Node: Linux, systemd]</FONT>>; labeljust=r; labelloc=t; style="solid"; color="#666666";
+      fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+      coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Coordinator</B><BR/><FONT POINT-SIZE="10">[Container: smpc-coordinator]</FONT><BR/><BR/>Relays messages between<BR/>the signer nodes>];
+      records [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Coordinator database</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Public records, no secrets>];
+    }
+    { rank=same; coordinator; records; }
+  }
+  subgraph cluster_site1 {
+    label=<<B>Location 1: data centre</B><BR/><FONT POINT-SIZE="10">[Deployment Node: administrator team 1]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+    fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+    subgraph cluster_host1 {
+      label=<<B>Signer host 1</B><BR/><FONT POINT-SIZE="10">[Deployment Node: Linux, systemd]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+      fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+      signer1 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer node 1</B><BR/><FONT POINT-SIZE="10">[Container: smpc-signer]</FONT><BR/><BR/>Holds one share<BR/>of the key>];
+      disk1 [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer storage</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Encrypted share,<BR/>audit chain>];
+    }
+  }
+  subgraph cluster_site2 {
+    label=<<B>Location 2: cloud account</B><BR/><FONT POINT-SIZE="10">[Deployment Node: administrator team 2]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+    fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+    subgraph cluster_host2 {
+      label=<<B>Signer host 2</B><BR/><FONT POINT-SIZE="10">[Deployment Node: Linux, systemd]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+      fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+      signer2 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer node 2</B><BR/><FONT POINT-SIZE="10">[Container: smpc-signer]</FONT><BR/><BR/>Holds one share<BR/>of the key>];
+      disk2 [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer storage</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Encrypted share,<BR/>audit chain>];
+    }
+  }
+  subgraph cluster_site3 {
+    label=<<B>Location 3: office</B><BR/><FONT POINT-SIZE="10">[Deployment Node: administrator team 3]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+    fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+    subgraph cluster_host3 {
+      label=<<B>Signer host 3</B><BR/><FONT POINT-SIZE="10">[Deployment Node: Linux, systemd]</FONT>>; labeljust=l; labelloc=b; style="solid"; color="#666666";
+      fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=14;
+      signer3 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer node 3</B><BR/><FONT POINT-SIZE="10">[Container: smpc-signer]</FONT><BR/><BR/>Holds one share<BR/>of the key>];
+      disk3 [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+        label=<<B>Signer storage</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Encrypted share,<BR/>audit chain>];
+    }
+  }
+  { rank=same; signer1; signer2; signer3; }
+  { rank=same; disk1; disk2; disk3; }
+  signer1 -> signer2 -> signer3 [style=invis];
+  application -> coordinator [label="  Requests a signature from  \n  [JSON over HTTPS, port 8443]  "];
+  coordinator -> records [label="  Stores  \n  records in  \n  [SQL]  "];
+  coordinator -> signer1 [label="  Relays protocol steps to  \n  [JSON over HTTPS, port 7443]  "];
+  coordinator -> signer2 [label="  Relays protocol steps to  \n  [JSON over HTTPS, port 7443]  "];
+  coordinator -> signer3 [label="  Relays protocol steps to  \n  [JSON over HTTPS in a  \n  WireGuard tunnel]  "];
+  signer1 -> disk1 [label="  Commits to  \n  [SQL]  "];
+  signer2 -> disk2 [label="  Commits to  \n  [SQL]  "];
+  signer3 -> disk3 [label="  Commits to  \n  [SQL]  "];
+  subgraph cluster_key {
+    label=<<B>Key</B>>; labeljust=l; labelloc=t; style="solid"; color="#999999"; fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=10;
+    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#999999" COLOR="#8A8A8A" STYLE="ROUNDED"><FONT COLOR="#ffffff">External system</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#ffffff">Container</FONT></TD></TR></TABLE>>];
+    k_store [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff", fontsize=11, margin="0.1,0.05", label="Data store"];
+    k_note [shape=plain, style="", fontcolor="#1a1a1a", fontsize=11, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT" BALIGN="LEFT">Arrow: one relationship, read in the direction of the arrow.<BR/>Solid frame: a deployment node, a place or machine that runs the parts inside it.<BR/>Each location has its own administrators, so one stolen login reaches one share.<BR/>The host in the office opens the tunnel itself and accepts no connection from the internet.</TD><TD WIDTH="26"></TD></TR></TABLE>>];
+    { rank=same; k_boxes; k_store; k_note; }
+    k_boxes -> k_store -> k_note [style=invis, minlen=0];
+  }
+  disk1 -> k_boxes [style=invis, weight=0];
+}

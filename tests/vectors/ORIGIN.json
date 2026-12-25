@@ -1,0 +1,42 @@
+[
+ {
+  "file": "acvp-ML-DSA-keyGen-FIPS204.json",
+  "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/ML-DSA-keyGen-FIPS204/internalProjection.json",
+  "sha512_of_source": "a38497c5d9de632c5a30e8ad61c2b6531743ff912f595063b2d3ea184b73883c7c1ec53dfacaaf77ff52e99332ccfde6af367b7eba1e47a349dc65235174fe6d",
+  "groups": 1,
+  "tests": 15
+ },
+ {
+  "file": "acvp-ML-DSA-sigGen-FIPS204.json",
+  "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/ML-DSA-sigGen-FIPS204/internalProjection.json",
+  "sha512_of_source": "186b09759d0d70d4b9bb39d9cd5cb8cdd390ecd25131b6826e89de72adff1916199b24d90508df393a300f24ea103d6a09d26b7a32d0ad6893f6b3986712e996",
+  "groups": 2,
+  "tests": 30
+ },
+ {
+  "file": "acvp-ML-DSA-sigVer-FIPS204.json",
+  "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json",
+  "sha512_of_source": "401b13e55bb3112ca3164a69ac08af5b978a013a6d75bf5e47a07c989911b1dc391fe24084605dadf19e9db1b740e8f0fc5ad8516dbf8747769dd7512e8f42fc",
+  "groups": 1,
+  "tests": 15
+ },
+ {
+  "file": "acvp-ML-KEM-keyGen-FIPS203.json",
+  "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/ML-KEM-keyGen-FIPS203/internalProjection.json",
+  "sha512_of_source": "67fbc7a722676953fba0df7ad611328eb6f0e89ce213cf668a5e7f2813c3b2e81506ac9c48541c8c395c1f77eee0270caeda5d5021590795465d8a9acefdf7c1",
+  "groups": 1,
+  "tests": 15
+ },
+ {
+  "file": "acvp-ML-KEM-encapDecap-FIPS203.json",
+  "url": "https://raw.githubusercontent.com/usnistgov/ACVP-Server/3adf0837732eab0f801b387692b2db2166687208/gen-val/json-files/ML-KEM-encapDecap-FIPS203/internalProjection.json",
+  "sha512_of_source": "11acefd11bba69f04beb7369391bff781c73d08a6c5c0e00d4088f66551ff3ea2fb9167ffa8c33db7d37bee497e3a6b9264df051275c0fe636464cd8b9ab8ffd",
+  "groups": 4,
+  "tests": 45
+ },
+ {
+  "file": "rfc9591-e1.json",
+  "url": "https://www.rfc-editor.org/rfc/rfc9591.txt",
+  "note": "Section E.1, copied from the text"
+ }
+]

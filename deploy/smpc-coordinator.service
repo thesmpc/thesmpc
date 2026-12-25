@@ -1,0 +1,44 @@
+[Unit]
+Description=THESMPC coordinator
+Documentation=https://thesmpc.com
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=smpc-coordinator
+Group=smpc-coordinator
+ExecStart=/usr/local/bin/smpc-coordinator run
+Restart=on-failure
+RestartSec=2
+# The coordinator finishes open sessions for up to 65 seconds after SIGTERM.
+TimeoutStopSec=75
+
+LimitCORE=0
+StateDirectory=smpc-coordinator
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

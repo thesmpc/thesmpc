@@ -1,0 +1,15 @@
+# /etc/smpc-signer/signer.toml
+# The name of this signer node in its bundle and in every policy file.
+name = "signer-1"
+listen = "0.0.0.0:7443"
+data_dir = "/var/lib/smpc-signer"
+policy_dir = "/etc/smpc-signer/policies"
+
+# smpc-signer-key.service writes this file to memory. The node does not start if the file is on the same device
+# as data_dir. Use `master_key = { passphrase = true }` to type a passphrase at each start instead.
+master_key = { file = "/run/smpc-signer/master-key" }
+
+# Only these coordinators can connect. A second fingerprint permits a certificate rotation.
+[[coordinator]]
+name = "coordinator-1"
+fingerprints = ["REPLACE: tls_sha512 from the bundle of the coordinator"]

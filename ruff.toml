@@ -1,0 +1,14 @@
+line-length = 110
+target-version = "py313"
+
+[lint]
+select = ["ALL"]
+ignore = ["ANN401", "COM812", "CPY", "D1", "D203", "D213", "E501", "EM", "ISC001", "PLR0913", "PLR2004", "S404", "S603", "S607", "T201", "TRY003"]
+
+[lint.per-file-ignores]
+# The docstring of a test lists the requirements that the test proves.
+"tests/**" = ["S101", "ARG", "PLC0415", "FBT", "INP001", "D400", "D415", "N818", "PLR0917", "PT012", "TC002", "TC003"]
+"scripts/**" = ["INP001"]
+"demo/**" = ["INP001", "S101"]
+# A probe adds the test harness to the path before it imports the harness.
+"audit/**" = ["C901", "D400", "D415", "E402", "FBT001", "FBT003", "I001", "INP001", "PLR0912", "PLR0915", "S101", "S105", "S108", "TC003"]

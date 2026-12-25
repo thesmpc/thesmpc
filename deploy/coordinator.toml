@@ -1,0 +1,16 @@
+# /etc/thesmpc/coordinator.toml. A relative path starts at the directory of this file.
+name = "coordinator-1"
+listen = "0.0.0.0:8443"
+data_dir = "/var/lib/smpc-coordinator"
+
+# One entry for each signer node. Compare the hash of each bundle with its operator before you add it.
+[[signer]]
+address = "signer-1.example.com:7443"
+bundle = "signer-1.json"
+
+# One entry for each client. Permit only the operations that it needs.
+[[client]]
+name = "release-pipeline"
+fingerprints = ["REPLACE: tls_sha512 from the bundle of the client"]
+operations = ["sign", "read"]
+key_ids = ["release-signing"]

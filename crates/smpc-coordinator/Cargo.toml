@@ -1,0 +1,22 @@
+[package]
+name = "smpc-coordinator"
+description = "The coordinator service of THESMPC."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap.workspace = true
+hyper.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+smpc-crypto.workspace = true
+smpc-proto.workspace = true
+tokio.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

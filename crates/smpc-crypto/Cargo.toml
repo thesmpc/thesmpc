@@ -1,0 +1,28 @@
+[package]
+name = "smpc-crypto"
+description = "Cryptographic operations and canonical encodings of THESMPC. No input or output."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+argon2.workspace = true
+aws-lc-rs.workspace = true
+frost-ed25519.workspace = true
+rand_core.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+aws-lc-rs = { workspace = true, features = ["unstable"] }
+fips204.workspace = true
+ml-dsa.workspace = true
+ml-kem.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

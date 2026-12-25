@@ -1,0 +1,18 @@
+# Decrypts the storage master key into memory before the signer node starts.
+[Unit]
+Description=Master key of the THESMPC signer node
+ConditionPathExists=/etc/smpc-signer/master-key.cred
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The group of the signer node can read the key. systemd gives this group to the directory too.
+Group=smpc-signer
+RuntimeDirectory=smpc-signer
+RuntimeDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/systemd-creds decrypt --name=master-key /etc/smpc-signer/master-key.cred /run/smpc-signer/master-key
+ExecStart=/usr/bin/chmod 0640 /run/smpc-signer/master-key
+
+[Install]
+WantedBy=multi-user.target

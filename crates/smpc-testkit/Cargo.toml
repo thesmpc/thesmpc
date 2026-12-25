@@ -1,0 +1,20 @@
+[package]
+name = "smpc-testkit"
+description = "Test programs of THESMPC. They are never released."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+smpc-crypto.workspace = true
+smpc-proto.workspace = true
+smpc-signer.workspace = true
+tokio.workspace = true
+zeroizing-alloc.workspace = true
+
+[lints]
+workspace = true
