@@ -30,8 +30,8 @@ Programs and packages:
   with the three valid names.
 - `scripts/release.sh` works on a Linux host without `shasum`, and beside files that Git does not track. It says that its
   result has no signature.
-- The option `server` of the Python package: on Linux, `pip install "thesmpc[server]"` also installs the five programs, from
-  the new package `thesmpc-server`.
+- The Python package has a new option `server`, which adds the five programs on Linux from the package `thesmpc-server`. If PyPI
+  lists `thesmpc-server` in version 1.3.2, `pip install "thesmpc[server]"` installs both.
 
 ## 1.3.1 (2026-12-25)
 
