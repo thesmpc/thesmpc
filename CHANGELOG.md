@@ -20,6 +20,8 @@ Guides and examples:
   master key from your own secret store.
 - The guide for other languages shows a request without a library.
 - The compose example works on macOS, needs two client bundles, and removes everything if its setup fails.
+- The new guide [AI agents](docs/ai-agents.md) has an agent without a key, two approvers with fixed rules, a payment program and
+  a tool for the Model Context Protocol. A test runs all of it.
 - [AGENTS.md](AGENTS.md) tells an AI agent what it can do alone and what needs a person.
 
 Programs and packages:

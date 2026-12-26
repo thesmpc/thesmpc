@@ -9,7 +9,7 @@ RUN apk add --no-cache \
  && cargo install --locked --root /usr/local cargo-audit \
  && python3 -m venv /opt/py \
  && /opt/py/bin/pip install --no-cache-dir \
-    cryptography==51.0.1 mypy==2.5.0 pytest==9.2.0 pytest-xdist==3.9.0 rfc8785==0.1.4 ruff==0.17.8
+    cryptography==51.0.1 mcp==2.4.1 mypy==2.5.0 pytest==9.2.0 pytest-xdist==3.9.0 rfc8785==0.1.4 ruff==0.17.8
 
 ENV PATH="/opt/py/bin:${PATH}" CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
 WORKDIR /src

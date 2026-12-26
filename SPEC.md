@@ -1330,6 +1330,9 @@ REQ-OPS-032: IF a tracked file differs from the commit, THEN the release script 
 
 REQ-OPS-033: IF the setup of the compose example fails, THEN the setup script shall remove each container, network, volume, and key that it created.
 
+REQ-OPS-034: The release shall contain a guide with a complete example of an AI agent that requests signatures and holds no key.
+- Why: an agent that reads text from strangers can follow their instructions. The example shows the approvers that stop such a request.
+
 ---
 
 ## 15. Decisions
@@ -1531,4 +1534,5 @@ Revision 10 records what a new reader could not do with the guides. No message o
 | No guide had all commands for separate machines. | REQ-OPS-030 |
 | The release script stopped on a Linux host without `shasum`, and beside files that `pip` wrote. | REQ-OPS-031, 032 |
 | A failed setup of the compose example left containers, networks and volumes. | REQ-OPS-033 |
+| No guide showed how an AI agent can use the system without a key. | REQ-OPS-034 |
 | The programs did not list the names of the suites, and did not say what they read without a terminal. | REQ-TOOL-017, 018 |

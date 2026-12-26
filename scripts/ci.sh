@@ -63,6 +63,7 @@ blackbox() {
   # `env` starts the program, because `python` is a function of this script.
   run walkthrough env python tests/walkthrough.py docs/quickstart.md "$bin"
   run walkthrough-separate env python tests/walkthrough.py --separate docs/quickstart.md "$bin"
+  run walkthrough-agents env python tests/walkthrough.py --separate --agents docs/quickstart.md "$bin"
 }
 # The skipped tests of the group `blackbox`. A skip here is a failure.
 memory() {

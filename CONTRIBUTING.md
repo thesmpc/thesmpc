@@ -26,7 +26,7 @@ scripts/dev.sh cargo test -p smpc-crypto
 4. **Do not let the code check itself.** The tests verify signatures, tokens and encodings with other libraries.
    `scripts/fetch_vectors.py` downloads the official test vectors again when NIST changes them.
 5. **No `unsafe` code, and no secret in a log.** Give a reason for each new dependency.
-6. **A page is a test.** The `sh` blocks of the quickstart, the production guide and the compose example run in tests as they
+6. **A page is a test.** The `sh` blocks of the quickstart, the guides for production and AI agents, and the compose example run in tests as they
    are printed. `.github/workflows/checks.yml` runs them on new machines.
 7. **Diagrams have a source.** The files in `docs/architecture` come from the DOT files beside them. If you change a DOT file,
    say so in the pull request, and a maintainer renders the picture again.

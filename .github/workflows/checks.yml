@@ -75,6 +75,10 @@ jobs:
           # The control: this machine has the usual memory limit, so the page must raise it.
           test "$(ulimit -l)" != unlimited
           SMPC_PYTHON= python tests/walkthrough.py --separate docs/quickstart.md programs
+          python3 tests/walkthrough.py --print docs/ai-agents.md "Before you start" >"$RUNNER_TEMP/mcp"
+          grep -q "^pip install" "$RUNNER_TEMP/mcp"
+          . "$RUNNER_TEMP/mcp"
+          SMPC_PYTHON= python tests/walkthrough.py --separate --agents docs/quickstart.md programs
       - name: The compose example
         shell: bash
         working-directory: thesmpc

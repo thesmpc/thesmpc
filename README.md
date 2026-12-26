@@ -64,6 +64,7 @@ The whole product is here, and you run all of it yourself. No part of it needs a
 - [Quickstart](docs/quickstart.md): a trial with three signer nodes, a coordinator, two approvers and a client on one Linux
   machine
 - [Production](docs/production.md): every command for an installation on separate machines, and a checklist
+- [AI agents](docs/ai-agents.md): an agent asks for a payment, and two programs decide. The example plays a tricked agent
 - [Operations](docs/operations.md): the work on signer nodes, for example backups, refresh and recovery
 - [Coordinator](docs/coordinator.md): installation, permissions of clients, monitoring and recovery
 - [Architecture](docs/architecture.md): C4 diagrams, the steps of the protocol, and the reasons for the design

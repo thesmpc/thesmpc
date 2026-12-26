@@ -21,6 +21,9 @@ describe it.
 | Learn each step on one machine | [docs/quickstart.md](docs/quickstart.md). Its commands need no terminal, and each numbered step works in a new shell after `. trial/env.sh` | Never |
 | Run it for a real purpose | [docs/production.md](docs/production.md), on separate machines with different administrators | Yes, after its checklist |
 
+[docs/ai-agents.md](docs/ai-agents.md) continues the quickstart. It gives an agent one tool that asks for a payment, and shows what
+happens when a mail tricks the agent.
+
 If somebody asks you to "set it up", ask which of the three they mean. Do not report a trial as a finished installation.
 
 ## What needs a person
