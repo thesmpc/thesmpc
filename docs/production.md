@@ -57,7 +57,7 @@ machine and the application machine also need the Python client. You get these f
 
 ```sh
 cd ~/thesmpc
-sha512sum --check --ignore-missing SHA512SUMS
+sha512sum --check --ignore-missing SHA512SUMS &&
 tar -xzf thesmpc-*-$(uname -m)-linux.tar.gz -C release --strip-components=1
 ```
 
