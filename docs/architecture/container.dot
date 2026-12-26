@@ -3,28 +3,28 @@ digraph container {
     label=<<B>Container diagram for THESMPC</B><BR ALIGN="LEFT"/><BR/>>];
   node [fontname="IBM Plex Sans", fontsize=12, shape=box, style="rounded,filled", margin="0.18,0.12"];
   edge [fontname="IBM Plex Sans", fontsize=11, color="#444444", fontcolor="#333333", arrowsize=0.8];
-  approver [fillcolor="#999999", color="#8A8A8A", fontcolor="#ffffff",
+  approver [fillcolor="#999999", color="#8A8A8A", fontcolor="#000000",
     label=<<B>Approver</B><BR/><FONT POINT-SIZE="10">[External Software System]</FONT><BR/><BR/>Has its own key, and decides whether<BR/>one exact message may be signed>];
-  application [fillcolor="#999999", color="#8A8A8A", fontcolor="#ffffff",
+  application [fillcolor="#999999", color="#8A8A8A", fontcolor="#000000",
     label=<<B>Business application</B><BR/><FONT POINT-SIZE="10">[External Software System]</FONT><BR/><BR/>Creates messages and calls<BR/>THESMPC with a client library>];
   operator [fillcolor="#08427B", color="#073B6F", fontcolor="#ffffff",
     label=<<B>Operator</B><BR/><FONT POINT-SIZE="10">[Person]</FONT><BR/><BR/>Runs the machines, writes the<BR/>policy, and keeps the backups>];
   subgraph cluster_smpc {
     label=<<B>THESMPC</B><BR/><FONT POINT-SIZE="10">[Software System]</FONT>>; labeljust=l; labelloc=b; style="dashed"; color="#444444";
     fontname="IBM Plex Sans"; fontsize=13; fontcolor="#444444"; margin=18;
-    approve [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    approve [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Approval tool</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-approve]</FONT><BR/><BR/>Keeps an approver key and signs<BR/>one approval token per message>];
-    coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Coordinator</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-coordinator]</FONT><BR/><BR/>Relays messages between the signer<BR/>nodes. It holds no key material>];
-    direct [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    direct [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Direct signing tool</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-coordinate]</FONT><BR/><BR/>Signs when the coordinator<BR/>is not available>];
-    verify [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    verify [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Verification tool</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-verify]</FONT><BR/><BR/>Checks keys, signatures and<BR/>node status without a network>];
-    records [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    records [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Coordinator database</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Public keys, used tokens,<BR/>signatures, audit chain>];
-    signer [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    signer [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Signer node, 2 to 15 of them</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-signer]</FONT><BR/><BR/>Holds one key share and checks<BR/>each approval itself>];
-    shares [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+    shares [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
       label=<<B>Signer storage</B><BR/><FONT POINT-SIZE="10">[Container: SQLite, one per node]</FONT><BR/><BR/>Encrypted shares, used tokens,<BR/>audit chain>];
     { rank=same; approve; coordinator; direct; verify; }
     { rank=same; records; signer; shares; }
@@ -43,8 +43,8 @@ digraph container {
   approver -> application [label="  Passes the  \n  token to  \n  [text]  "];
   subgraph cluster_key {
     label=<<B>Key</B>>; labeljust=l; labelloc=t; style="solid"; color="#999999"; fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=10;
-    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#08427B" COLOR="#073B6F" STYLE="ROUNDED"><FONT COLOR="#ffffff">Person</FONT></TD><TD BGCOLOR="#999999" COLOR="#8A8A8A" STYLE="ROUNDED"><FONT COLOR="#ffffff">External system</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#ffffff">Container</FONT></TD></TR></TABLE>>];
-    k_store [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff", fontsize=11, margin="0.1,0.05", label="Data store"];
+    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#08427B" COLOR="#073B6F" STYLE="ROUNDED"><FONT COLOR="#ffffff">Person</FONT></TD><TD BGCOLOR="#999999" COLOR="#8A8A8A" STYLE="ROUNDED"><FONT COLOR="#000000">External system</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#000000">Container</FONT></TD></TR></TABLE>>];
+    k_store [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000", fontsize=11, margin="0.1,0.05", label="Data store"];
     k_note [shape=plain, style="", fontcolor="#1a1a1a", fontsize=11, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT" BALIGN="LEFT">Arrow: one relationship, read in the direction of the arrow.<BR/>Dashed frame: the boundary of the software system.<BR/>HTTPS: TLS 1.3 with X25519MLKEM768, and both sides pin the certificate of the other.</TD><TD WIDTH="26"></TD></TR></TABLE>>];
     { rank=same; k_boxes; k_store; k_note; }
     k_boxes -> k_store -> k_note [style=invis, minlen=0];

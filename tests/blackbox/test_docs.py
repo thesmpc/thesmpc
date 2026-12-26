@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import resource
 import subprocess
 from functools import cache
 from pathlib import Path
@@ -144,3 +146,31 @@ def test_the_example_configuration_is_valid() -> None:
     )
     assert result.returncode == 1
     assert "hexadecimal" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("limit", "sudo", "works"),
+    [(65536, 1, False), (65536, None, False), (65536, 0, True), (1 << 30, 1, True)],
+)
+def test_env_sh_says_what_to_do_about_the_memory_limit(
+    tmp_path: Path, limit: int, sudo: int | None, works: bool
+) -> None:
+    """A normal user has no right to raise the limit, and `sudo` refuses, is missing, works, or is not necessary."""
+    page = (ROOT / "docs/quickstart.md").read_text()
+    lines = re.search(r"(?ms)^cat >> env\.sh <<'END'\n(.*?)^END$", page)
+    assert lines
+    (tmp_path / "env.sh").write_text(lines[1])
+    if sudo is not None:
+        (tmp_path / "sudo").write_text(f'#!/bin/sh\necho "asked for: $*"\nexit {sudo}\n')
+        (tmp_path / "sudo").chmod(0o755)
+    # The user of the test cannot open the folders above this one, so the path of `sudo` is relative.
+    tmp_path.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-c", ". ./env.sh && type pin"],
+        cwd=tmp_path, env={"PATH": f".:{os.environ['PATH']}"}, stdin=subprocess.DEVNULL,
+        capture_output=True, text=True, check=False, user=65534, extra_groups=[],
+        preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_MEMLOCK, (limit, limit)),
+    )  # fmt: skip
+    assert (result.returncode == 0) == works, result.stderr
+    assert ("docker run --ulimit memlock=-1" in result.stderr) != works
+    assert ("--memlock=unlimited" in result.stdout) == (sudo is not None and limit == 65536)

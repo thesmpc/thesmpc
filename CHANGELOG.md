@@ -4,6 +4,19 @@ Nobody released a version before 1.3.1. All programs and the Python client have 
 the protocol is separate. It is 1.1 in all versions below, so their messages, key groups and backup files are
 compatible.
 
+## 1.3.3 (2026-12-26)
+
+Corrects the guides after a second review by a new reader. The programs and the client library are those of version 1.3.2 with
+another version number.
+
+- The production guide works on approver machines with any host name. Before, its later steps failed if a machine was not called
+  `approver-1` or `approver-2`.
+- The production guide says how an approver machine without a TPM gets its passphrase.
+- The test of the production guide uses two machines with other host names, and one approver without a TPM.
+- If the quickstart cannot raise the limit for locked memory, it says what you can do.
+- The quickstart and `AGENTS.md` describe the files of a release correctly.
+- The text in the diagrams has more contrast.
+
 ## 1.3.2 (2026-12-26)
 
 Corrects what a new reader found when they followed the guides. The coordinator, the signer node and the client library work as

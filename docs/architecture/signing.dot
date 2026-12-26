@@ -3,19 +3,19 @@ digraph signing {
     label=<<B>Dynamic diagram for THESMPC: one signature with a 2-of-3 key group</B><BR ALIGN="LEFT"/><BR/>>];
   node [fontname="IBM Plex Sans", fontsize=12, shape=box, style="rounded,filled", margin="0.18,0.12"];
   edge [fontname="IBM Plex Sans", fontsize=11, color="#444444", fontcolor="#333333", arrowsize=0.8];
-  approver [fillcolor="#999999", color="#8A8A8A", fontcolor="#ffffff",
+  approver [fillcolor="#999999", color="#8A8A8A", fontcolor="#000000",
     label=<<B>Approver</B><BR/><FONT POINT-SIZE="10">[External Software System]</FONT><BR/><BR/>Has its own key, and decides whether<BR/>one exact message may be signed>];
-  application [fillcolor="#999999", color="#8A8A8A", fontcolor="#ffffff",
+  application [fillcolor="#999999", color="#8A8A8A", fontcolor="#000000",
     label=<<B>Business application</B><BR/><FONT POINT-SIZE="10">[External Software System]</FONT><BR/><BR/>Creates the message and calls<BR/>the Python client>];
-  approve [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  approve [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Approval tool</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-approve]</FONT><BR/><BR/>Signs one approval token<BR/>per message>];
-  coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Coordinator</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-coordinator]</FONT><BR/><BR/>Relays messages between<BR/>the signer nodes>];
-  signer1 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  signer1 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Signer node 1</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-signer]</FONT><BR/><BR/>Holds share 1>];
-  signer2 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  signer2 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Signer node 2</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-signer]</FONT><BR/><BR/>Holds share 2>];
-  signer3 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  signer3 [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Signer node 3</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-signer]</FONT><BR/><BR/>Holds share 3. Not needed<BR/>for this signature>];
   { rank=same; approver; application; }
   { rank=same; approve; coordinator; }
@@ -31,7 +31,7 @@ digraph signing {
   coordinator -> signer3 [style=invis];
   subgraph cluster_key {
     label=<<B>Key</B>>; labeljust=l; labelloc=t; style="solid"; color="#999999"; fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=10;
-    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#999999" COLOR="#8A8A8A" STYLE="ROUNDED"><FONT COLOR="#ffffff">External system</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#ffffff">Container</FONT></TD></TR></TABLE>>];
+    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#999999" COLOR="#8A8A8A" STYLE="ROUNDED"><FONT COLOR="#000000">External system</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#000000">Container</FONT></TD></TR></TABLE>>];
     k_note [shape=plain, style="", fontcolor="#1a1a1a", fontsize=11, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT" BALIGN="LEFT">Arrow: one numbered step, read in the direction of the arrow.<BR/>In step 5 each signer node checks every token against its own policy and marks it as used before it answers.<BR/>After step 6 the Python client verifies the signature with the group key.</TD><TD WIDTH="26"></TD></TR></TABLE>>];
     { rank=same; k_boxes; k_note; }
     k_boxes -> k_note [style=invis, minlen=0];

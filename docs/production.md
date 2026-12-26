@@ -22,8 +22,9 @@ on one computer with a software TPM. That test does not cover your firewall, a r
 The commands use the domain `example.com`. Replace it with your own.
 
 The signer hosts, the coordinator host and the approver machines need Linux with systemd 250 or newer, and the commands there
-run as `root`. The signer hosts and the approver machines also need a TPM 2.0. [Without a TPM](operations.md#the-master-key) you
-need another place for two secrets. The administrator machine and the application machine need Python 3.13 or newer with
+run as `root`. The signer hosts and the approver machines also need a TPM 2.0. A machine without one needs another place for its
+secret: a signer host for its [master key](operations.md#the-master-key), and an approver machine for its
+[passphrase](#5-create-the-approvers). The administrator machine and the application machine need Python 3.13 or newer with
 OpenSSL 3.5 or newer, and a normal user account is enough there.
 
 Set the firewalls first. No machine except the coordinator host needs a port that is open to your users:
@@ -185,10 +186,29 @@ of the disk is not enough to approve something.
 
 ```sh
 cd ~/thesmpc
+cat > env.sh <<'END'
+cd ~/thesmpc
 name=$(hostname -s)
+# Print the passphrase of the approver key.
+passphrase() { systemd-creds decrypt --name=passphrase passphrase.cred -; }
+END
 openssl rand -hex 32 | systemd-creds encrypt --with-key=tpm2 --name=passphrase - passphrase.cred
-systemd-creds decrypt --name=passphrase passphrase.cred - |
-  release/smpc-approve keygen --iss "$name" --key approver.key --bundle "$name.json"
+```
+
+Look at `env.sh` before you go on:
+
+- The later steps use the names `approver-1` and `approver-2`. If your hosts have other names, write one of these two names into
+  `env.sh` on each machine, for example `name=approver-1`.
+- Without a TPM, leave out the last command above. Create the passphrase in your own secret store, and let the function
+  `passphrase` call a command that prints it. We tested this with a program that returns a passphrase. We did not test Vault, a
+  cloud KMS or any other product. The machine can read the passphrase at any time, so limit that access to this machine, and let
+  the store record it.
+
+**On each approver machine:**
+
+```sh
+. ~/thesmpc/env.sh
+passphrase | release/smpc-approve keygen --iss "$name" --key approver.key --bundle "$name.json"
 ```
 
 ## 6. Exchange the public files
@@ -358,10 +378,10 @@ of a payment. Put this check before the command, because the command approves th
 **On each approver machine:**
 
 ```sh
-cd ~/thesmpc
-{ echo yes; systemd-creds decrypt --name=passphrase passphrase.cred -; } |
+. ~/thesmpc/env.sh
+{ echo yes; passphrase; } |
   release/smpc-approve sign --key approver.key --service-name example-production --key-id release-signing \
-  --suite HYBRID-FROST-ED25519-MLDSA65-v1 --file release.txt > "$(hostname -s).token"
+  --suite HYBRID-FROST-ED25519-MLDSA65-v1 --file release.txt > "$name.token"
 ```
 
 - **Copy `approver-*.token` from each approver machine to the application machine.**

@@ -8,8 +8,9 @@ This page sets up a complete installation on one Linux machine: three signer nod
 administrator and an application. At the end you have signed a file, replaced all key shares, and recovered a lost signer
 node.
 
-The commands need no terminal, so a person, a script or an AI agent can run them as they are. Each numbered step also works in
-a new shell, if you run `. trial/env.sh` first.
+The commands need no terminal, so a person, a script or an AI agent can run them as they are. There is one exception: step 2
+may need `sudo`, and `sudo` can ask for a password. Each numbered step also works in a new shell, if you run `. trial/env.sh`
+first.
 
 ## Words and choices
 
@@ -45,14 +46,14 @@ If your system has an older one, install [uv](https://docs.astral.sh/uv/) and us
 in the place of `python3 -m venv venv`. The Python that uv downloads has a new OpenSSL.
 
 The source code of each version is always available. We publish ready-built files later than the source code, after a person
-has signed them. Look at <https://thesmpc.com/download/> to see whether version 1.3.2 is there.
+has signed them. Look at <https://thesmpc.com/download/> to see whether version 1.3.3 is there.
 
 ### From the source code
 
 This needs Git and Docker. The programs are static, so they run on any Linux system with the same processor:
 
 ```console
-git clone --branch v1.3.2 https://github.com/thesmpc/thesmpc.git && cd thesmpc
+git clone --branch v1.3.3 https://github.com/thesmpc/thesmpc.git && cd thesmpc
 docker build -f demo/Dockerfile --target programs -o programs .
 export PATH="$PWD/programs:$PATH"
 python3 -m venv venv && . venv/bin/activate
@@ -64,17 +65,17 @@ This build saves time and is only for a trial. For real servers use the signed f
 
 ### From a release
 
-If the download page lists version 1.3.2, put these files into one directory: the archive for your processor, the Python
+If the download page lists version 1.3.3, put these files into one directory: the archive for your processor, the Python
 client, `SHA512SUMS`, `SHA512SUMS.sig` and `release-key.pub`. The first command must print `Signature Verified Successfully`,
-and the second one must print `OK` for two files. If a check fails, nothing is installed. Then delete the files.
+and the second one must print `OK` for each file that you have. If a check fails, nothing is installed. Then delete the files.
 
 ```console
 openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA512SUMS -sigfile SHA512SUMS.sig &&
 sha512sum --check --ignore-missing SHA512SUMS &&
-tar -xzf thesmpc-1.3.2-$(uname -m)-linux.tar.gz &&
-export PATH="$PWD/thesmpc-1.3.2-$(uname -m)-linux:$PATH" &&
+tar -xzf thesmpc-1.3.3-$(uname -m)-linux.tar.gz &&
+export PATH="$PWD/thesmpc-1.3.3-$(uname -m)-linux:$PATH" &&
 python3 -m venv venv && . venv/bin/activate &&
-pip install "./thesmpc-1.3.2-py3-none-any.whl[verify]"
+pip install "./thesmpc-1.3.3-py3-none-any.whl[verify]"
 ```
 
 Only the files on the download page have our signature. An archive that you build with `scripts/release.sh` has none, and
@@ -82,7 +83,7 @@ Only the files on the download page have our signature. An archive that you buil
 
 ### With pip
 
-If PyPI lists version 1.3.2 of the package `thesmpc-server`, these commands install the programs and the Python client:
+If PyPI lists version 1.3.3 of the package `thesmpc-server`, these commands install the programs and the Python client:
 
 ```console
 python3 -m venv venv && . venv/bin/activate
@@ -97,7 +98,8 @@ A signer node encrypts its storage with a master key. It does not accept a maste
 storage, so this trial puts the master keys into `/dev/shm`, which is in memory. They are gone after a restart of the machine.
 
 A signer node also locks its memory, so that no secret reaches the swap space. The usual limit for this is too low. `env.sh`
-raises it for the shell, with `sudo` if it is necessary. In a container without this right, start the container with
+raises it for the shell, with `sudo` if it is necessary. If that fails, for example because `sudo` wants a password and there is
+no terminal, `env.sh` says what you can do. In a container without this right, start the container with
 `docker run --ulimit memlock=-1`.
 
 ```sh
@@ -110,9 +112,15 @@ export PATH="$PATH"
 keys=/dev/shm/thesmpc-trial
 END
 cat >> env.sh <<'END'
-[ "$(ulimit -l)" = unlimited ] || [ "$(ulimit -l)" -ge 262144 ] || sudo prlimit --pid $$ --memlock=unlimited
 # Print the fingerprint of the certificate in a bundle.
 pin() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["tls_sha512"])' "$1"; }
+raise() { prlimit --pid $$ --memlock=unlimited 2>/dev/null || sudo prlimit --pid $$ --memlock=unlimited; }
+[ "$(ulimit -l)" = unlimited ] || [ "$(ulimit -l)" -ge 262144 ] || raise || {
+  echo "No signer node can start, because the limit for locked memory is too low. Do one of these:" >&2
+  echo "run '. trial/env.sh' in a terminal and give sudo your password, run everything as root," >&2
+  echo "or start the container with 'docker run --ulimit memlock=-1'." >&2
+  return 1
+}
 END
 . ./env.sh
 ```

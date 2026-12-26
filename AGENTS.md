@@ -5,9 +5,9 @@ describe it.
 
 ## Facts
 
-- The software is in version 1.3.2 and has the licence Apache-2.0. You run all of it yourself. There is no hosted service.
-- <https://thesmpc.com/download/> lists the signed files of each release. If your version is not there, build it from the
-  source code of its tag.
+- The software is in version 1.3.3 and has the licence Apache-2.0. You run all of it yourself. There is no hosted service.
+- <https://thesmpc.com/download/> lists the files of a release after a person has signed them. If your version is not there,
+  build it from the source code of its tag.
 - We audited it ourselves, with automated agents. No outside company has audited it. Do not call it certified.
 - Only Python has a client library, for Python 3.13 or newer with OpenSSL 3.5 or newer. Other languages send HTTPS requests
   and start `smpc-verify`, as [docs/clients.md](docs/clients.md) shows.
@@ -18,7 +18,7 @@ describe it.
 | Goal | Way | Real keys |
 | :--- | :--- | :--- |
 | See how it works | `demo/run.sh`. It needs Docker, and it removes everything at the end | Never |
-| Learn each step on one machine | [docs/quickstart.md](docs/quickstart.md). Its commands need no terminal, and each numbered step works in a new shell after `. trial/env.sh` | Never |
+| Learn each step on one machine | [docs/quickstart.md](docs/quickstart.md). Its commands need no terminal unless `sudo` asks for a password, and each numbered step works in a new shell after `. trial/env.sh` | Never |
 | Run it for a real purpose | [docs/production.md](docs/production.md), on separate machines with different administrators | Yes, after its checklist |
 
 [docs/ai-agents.md](docs/ai-agents.md) continues the quickstart. It gives an agent one tool that asks for a payment, and shows what

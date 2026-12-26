@@ -7,6 +7,9 @@ It runs on the host and needs Docker. The directory comes from scripts/release.s
 and a software TPM, and their network has no connection to the internet. Afterwards the script restarts all systems, stops the
 coordinator and signs without it, and restores a signer node, with the commands of docs/operations.md. It also runs the
 example of docs/clients.md, which uses no client library.
+
+A test that uses only the names of the page cannot find a command that depends on them. So one signer host and one approver
+machine have other host names, and this approver machine gets its passphrase from another program than the TPM.
 """
 
 from __future__ import annotations
@@ -25,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SIGNERS = ("signer-1", "signer-2", "signer-3")
 APPROVERS = ("approver-1", "approver-2")
 MACHINES = (*SIGNERS, "coordinator", "administrator", "application", *APPROVERS)
+HOST_NAMES = {"signer-2": "hsm-room-b", "approver-2": "pay-check-eu-1"}
+NO_TPM = "approver-2"
 PLACES = {
     "each signer host": SIGNERS,
     "the coordinator host": ("coordinator",),
@@ -85,9 +90,33 @@ def run(machine: str, script: str, *, stdin: bytes | None = None, root: bool = F
     return output
 
 
+def edited(machine: str, script: str) -> str:
+    """Change a block in the way that the page asks for, if the machine is not the one of the example."""
+    changes = []
+    if machine in HOST_NAMES and "> env.sh" in script:
+        changes.append(("name=$(hostname -s)", f"name={machine}"))
+    if machine == NO_TPM and "> env.sh" in script:
+        # The program stands for the command of a secret store. A passphrase from the TPM must not exist here.
+        changes.append(
+            ("{ systemd-creds decrypt --name=passphrase passphrase.cred -; }", "{ /root/read-secret; }")
+        )
+        last = script.rstrip("\n").splitlines()[-1]
+        changes.append(
+            (last, "openssl rand -hex 32 > /root/secret; echo 'cat /root/secret' > /root/read-secret")
+        )
+        script += "chmod 700 /root/read-secret; chmod 600 /root/secret\n"
+    for old, new in changes:
+        require(script.count(old) == 1, f"the page changed: {old}")
+        script = script.replace(old, new)
+    return script
+
+
 def everywhere(machines: tuple[str, ...], script: str) -> dict[str, str]:
+    def one(machine: str) -> str:
+        return run(machine, edited(machine, script))
+
     with ThreadPoolExecutor(len(machines)) as pool:
-        return dict(zip(machines, pool.map(lambda machine: run(machine, script), machines), strict=True))
+        return dict(zip(machines, pool.map(one, machines), strict=True))
 
 
 def copy(file: str, sources: tuple[str, ...], targets: tuple[str, ...]) -> None:
@@ -175,9 +204,10 @@ def start(release: Path) -> None:
         "memlock=8388608",
     ]
     for machine in MACHINES:
-        name = f"{machine}.example.com"
+        host = f"{HOST_NAMES.get(machine, machine)}.example.com"
+        alias = f"{machine}.example.com"
         places = (
-            f"--name {PREFIX}-{machine} --hostname {name} --network {PREFIX} --network-alias {name}".split()
+            f"--name {PREFIX}-{machine} --hostname {host} --network {PREFIX} --network-alias {alias}".split()
         )
         docker("run", "-d", *places, *rights, "-v", f"{release}:/release:ro", IMAGE)
     ready()
@@ -213,6 +243,9 @@ def main() -> None:
         output, "created release-signing at epoch 1", "signed by the signer nodes", "The signature is valid."
     )
     require(output.count("ACTIVE (backed up)") == len(SIGNERS), "a signer node has no backup")
+    for machine, host in HOST_NAMES.items():
+        require(run(machine, "hostname -s").strip() == host, f"{machine} has the name of the example")
+    run(NO_TPM, "! test -e ~/thesmpc/passphrase.cred")
     require(
         len(set(re.findall(r"release-signing.*?([0-9a-f]{128})", output))) == 1, "the policy hashes differ"
     )

@@ -3,7 +3,7 @@ digraph component {
     label=<<B>Component diagram for the Signer node</B><BR ALIGN="LEFT"/><BR/>>];
   node [fontname="IBM Plex Sans", fontsize=12, shape=box, style="rounded,filled", margin="0.18,0.12"];
   edge [fontname="IBM Plex Sans", fontsize=11, color="#444444", fontcolor="#333333", arrowsize=0.8];
-  coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  coordinator [fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Coordinator</B><BR/><FONT POINT-SIZE="10">[Container: Rust, smpc-coordinator]</FONT><BR/><BR/>Relays messages between<BR/>the signer nodes>];
   operator [fillcolor="#08427B", color="#073B6F", fontcolor="#ffffff",
     label=<<B>Operator</B><BR/><FONT POINT-SIZE="10">[Person]</FONT><BR/><BR/>Runs the machine and<BR/>keeps the backups>];
@@ -33,7 +33,7 @@ digraph component {
     tokens -> crypto [style=invis];
     crypto -> store [style=invis, weight=8];
   }
-  disk [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff",
+  disk [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000",
     label=<<B>Signer storage</B><BR/><FONT POINT-SIZE="10">[Container: SQLite]</FONT><BR/><BR/>Encrypted shares, used<BR/>tokens, audit chain>];
   { rank=same; coordinator; operator; }
   coordinator -> server [label="  Sends one protocol step to  \n  [JSON over HTTPS]  "];
@@ -50,8 +50,8 @@ digraph component {
   store -> disk [label="  Writes to [SQL]  "];
   subgraph cluster_key {
     label=<<B>Key</B>>; labeljust=l; labelloc=t; style="solid"; color="#999999"; fontname="IBM Plex Sans"; fontsize=12; fontcolor="#333333"; margin=10;
-    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#08427B" COLOR="#073B6F" STYLE="ROUNDED"><FONT COLOR="#ffffff">Person</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#ffffff">Container</FONT></TD><TD BGCOLOR="#85BBF0" COLOR="#78A8D8" STYLE="ROUNDED"><FONT COLOR="#000000">Component</FONT></TD></TR></TABLE>>];
-    k_store [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#ffffff", fontsize=11, margin="0.1,0.05", label="Data store"];
+    k_boxes [shape=plain, style="", fontsize=11, label=<<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="8" CELLPADDING="7"><TR><TD BGCOLOR="#08427B" COLOR="#073B6F" STYLE="ROUNDED"><FONT COLOR="#ffffff">Person</FONT></TD><TD BGCOLOR="#438DD5" COLOR="#3C7FC0" STYLE="ROUNDED"><FONT COLOR="#000000">Container</FONT></TD><TD BGCOLOR="#85BBF0" COLOR="#78A8D8" STYLE="ROUNDED"><FONT COLOR="#000000">Component</FONT></TD></TR></TABLE>>];
+    k_store [shape=cylinder, style="filled", fillcolor="#438DD5", color="#3C7FC0", fontcolor="#000000", fontsize=11, margin="0.1,0.05", label="Data store"];
     k_note [shape=plain, style="", fontcolor="#1a1a1a", fontsize=11, label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="0"><TR><TD ALIGN="LEFT" BALIGN="LEFT">Arrow: one relationship, read in the direction of the arrow.<BR/>Dashed frame: the boundary of the container.</TD><TD WIDTH="26"></TD></TR></TABLE>>];
     { rank=same; k_boxes; k_store; k_note; }
     k_boxes -> k_store -> k_note [style=invis, minlen=0];
