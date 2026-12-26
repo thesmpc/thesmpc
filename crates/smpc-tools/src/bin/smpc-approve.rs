@@ -18,7 +18,7 @@ use smpc_proto::{
     files::{read_secret, write_file},
     log, wire,
 };
-use smpc_tools::{Message, finish, read_json, text};
+use smpc_tools::{Message, finish, read_json, suite_names, text};
 use std::{
     io::{BufRead, Write},
     path::PathBuf,
@@ -41,6 +41,9 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Create an approver key under a passphrase, and its public bundle
+    ///
+    /// It asks for the passphrase twice on the terminal. If standard input is not a terminal, it reads the passphrase as
+    /// one line from there.
     Keygen {
         /// The name of the approver, the `iss` claim of every token
         #[arg(long)]
@@ -56,18 +59,25 @@ enum Command {
         bundle: PathBuf,
     },
     /// Show what a token approves, ask for confirmation, and print the signed token
+    ///
+    /// It asks for the word `yes` and the passphrase on the terminal. If standard input is not a terminal, it reads them
+    /// as two lines from there, first `yes` and then the passphrase.
     Sign {
+        /// The key file of the approver
         #[arg(long)]
         key: PathBuf,
         /// The service name of the policy
         #[arg(long)]
         service_name: String,
+        /// The name of the key group
         #[arg(long)]
         key_id: String,
-        #[arg(long)]
+        /// The suite of the key group
+        #[arg(long, value_parser = suite_names())]
         suite: String,
         #[command(flatten)]
         message: Message,
+        /// The time in seconds until the token expires
         #[arg(long, default_value_t = 900)]
         lifetime_seconds: u64,
     },

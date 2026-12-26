@@ -12,7 +12,7 @@ use smpc_proto::{
     policy::{ApproverFile, Policy, PolicyFile, RateLimitFile, SignerFile},
     wire::{self, EnvelopeWire, KeyRecord},
 };
-use smpc_tools::{Message, finish, read_json, text};
+use smpc_tools::{Message, finish, read_json, suite_names, text};
 use std::{io::Read, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
@@ -53,11 +53,13 @@ enum Command {
     },
     /// Write the policy file of a new key group from the bundle files of its signer nodes and approvers
     Policy {
+        /// Your name for the new key group. It can never change
         #[arg(long)]
         key_id: String,
-        #[arg(long)]
+        /// The signature algorithm of the key group. It can never change
+        #[arg(long, value_parser = suite_names())]
         suite: String,
-        /// The number of signer nodes that sign together
+        /// The number of signer nodes that sign together. It can never change
         #[arg(long)]
         t: u16,
         /// The name that every approval token must contain as `aud`
@@ -72,11 +74,13 @@ enum Command {
         /// The number of approvers that must approve each signature
         #[arg(long, default_value_t = 1)]
         required_approvals: u16,
+        /// The longest time in seconds for which an approval token can be valid
         #[arg(long, default_value_t = 86400)]
         max_token_lifetime_seconds: u64,
         /// The largest number of signatures in one window
         #[arg(long, requires = "rate_window_seconds")]
         rate_count: Option<u32>,
+        /// The length of this window in seconds
         #[arg(long, requires = "rate_count")]
         rate_window_seconds: Option<u32>,
         /// The new policy file
@@ -92,13 +96,16 @@ struct Key {
     /// The policy file of the key group. Use it together with --record
     #[arg(long, requires = "record", conflicts_with_all = ["group_key", "suite", "key_id"])]
     policy: Option<PathBuf>,
+    /// The key record of the key group
     #[arg(long, requires = "policy")]
     record: Option<PathBuf>,
     /// A group key that you already verified, as hexadecimal text
     #[arg(long, requires_all = ["suite", "key_id"], required_unless_present = "policy")]
     group_key: Option<String>,
-    #[arg(long)]
+    /// The suite of this group key
+    #[arg(long, value_parser = suite_names())]
     suite: Option<String>,
+    /// The name of its key group
     #[arg(long)]
     key_id: Option<String>,
 }

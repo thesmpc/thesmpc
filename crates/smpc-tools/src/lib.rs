@@ -1,9 +1,10 @@
 //! Parts that the three tools share.
 #![forbid(unsafe_code)]
 
-use clap::Args;
+use clap::{Args, builder::PossibleValuesParser};
 use serde::de::DeserializeOwned;
 use smpc_crypto::{
+    Suite,
     encoding::{from_hex, to_hex},
     sha512,
 };
@@ -23,6 +24,12 @@ pub fn finish(tool: &str, result: Result<(), String>) -> ExitCode {
 
 pub fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
+}
+
+/// Accepts only the names of the suites. The help text and the error message then list them.
+#[must_use]
+pub fn suite_names() -> PossibleValuesParser {
+    PossibleValuesParser::new(Suite::ALL.map(Suite::id))
 }
 
 /// Reads a JSON file. A member that appears twice is an error.

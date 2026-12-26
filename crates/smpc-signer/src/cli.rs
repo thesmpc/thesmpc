@@ -37,7 +37,13 @@ use zeroize::Zeroizing;
 const STOP_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 #[derive(Parser)]
-#[command(name = "smpc-signer", version = VERSION, about = "A signer node of THESMPC")]
+#[command(
+    name = "smpc-signer",
+    version = VERSION,
+    about = "A signer node of THESMPC",
+    after_help = "If the configuration has `master_key = { passphrase = true }`, each command that opens the storage asks \
+                  for the passphrase on the terminal. If standard input is not a terminal, it reads one line from there."
+)]
 struct Cli {
     /// The configuration file
     #[arg(long, default_value = "/etc/smpc-signer/signer.toml")]
@@ -61,13 +67,19 @@ enum Command {
     /// Check the policy files and compare them with the stored key groups
     CheckPolicy,
     /// Write one encrypted backup file and show its key once
+    ///
+    /// The key goes to standard output, on the line that starts with `Backup key: `. Do not let a log keep it.
     Backup {
         /// The new backup file
         #[arg(long)]
         output: PathBuf,
     },
-    /// Create the storage from a backup file. Reads the backup key from the terminal or standard input
+    /// Create the storage from a backup file
+    ///
+    /// It asks for the backup key on the terminal. If standard input is not a terminal, it reads the key as one line from
+    /// there.
     Restore {
+        /// The backup file
         #[arg(long)]
         input: PathBuf,
     },

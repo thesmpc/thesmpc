@@ -5,3 +5,16 @@
 /programs/
 /trial/
 __pycache__/
+# pip writes these two when it installs the client from this directory.
+/python/build/
+*.egg-info/
+# deploy/compose/setup.sh writes keys and settings into its own directory.
+/deploy/compose/.env
+/deploy/compose/*.json
+/deploy/compose/*.key
+/deploy/compose/*.pem
+/deploy/compose/bundles/
+/deploy/compose/coordinator/
+/deploy/compose/keys/
+/deploy/compose/signer-*/
+/deploy/compose/smpc-*
