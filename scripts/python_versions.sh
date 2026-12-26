@@ -10,6 +10,10 @@ failed=0
 docker run -d --init --name "$name" --network none --ulimit memlock=-1 --tmpfs /cred:mode=0700 \
   -v "$root":/src:ro -v thesmpc-dev-target:/target:ro -v "$volume":/shared -e PYTHONDONTWRITEBYTECODE=1 -e SMPC_BIN=/target/release \
   thesmpc-dev:local sleep 600 >/dev/null
+docker exec "$name" sh -c 'for program in signer coordinator verify approve; do test -x "/target/release/smpc-$program" || exit 1; done' || {
+  echo "The programs are missing. Build and test them first: scripts/dev.sh scripts/ci.sh blackbox" >&2
+  exit 1
+}
 for entry in 3.13-slim:works 3.14-slim:works 3.15-slim:works 3.13-bookworm:too-old; do
   version=${entry%%:*} expected=${entry##*:}
   docker exec "$name" sh -c 'rm -rf /shared/* && (sleep 60 | python tests/python_versions/serve.py /shared >/shared/log 2>&1 &) &&
