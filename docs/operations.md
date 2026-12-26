@@ -18,7 +18,7 @@ A key group has `n` signer nodes, and any `t` of them sign together. `t` is at l
 - Disable memory snapshots, live migration and hibernation on every signer host. A copy of the memory can reveal the
   key share.
 - Place the signer nodes near the coordinator. A signature needs about 5 network round trips to the slower one of the
-  chosen signer nodes. With a round trip of 60 ms, it takes just under 300 ms on average.
+  chosen signer nodes. With a round trip of 60 ms, we measured about 300 ms on average.
 - Synchronize the clocks. A token is valid by the clock of each signer node, with a tolerance of 60 seconds for its
   issue time.
 

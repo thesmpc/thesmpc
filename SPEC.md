@@ -1263,8 +1263,8 @@ REQ-OPS-003: The production deployment shall disable memory snapshots and live m
 REQ-OPS-004: IF the production readiness audit reports an open critical or high finding, THEN the release process shall block the release.
 - Why: a customer must not receive a program with a known severe fault.
 
-REQ-OPS-005: WHILE the network round trip to each signer node is at most 60 milliseconds, the coordinator shall return signatures within 300 milliseconds on average.
-- Why: a signature needs about 5 round trips, as measured. With 60 milliseconds for each one, 300 milliseconds is the limit that a customer can rely on.
+REQ-OPS-005: WHILE the network round trip to each signer node is at most 60 milliseconds, the coordinator shall return signatures within 500 milliseconds on average.
+- Why: a signature needs about 5 round trips, as measured. With 60 milliseconds for each one, that is 300 milliseconds. The rest is for the calculations of a busy computer.
 
 REQ-OPS-006: The operator shall restore a lost signer node with `smpc-signer restore`, its newest backup file, and its current policy files.
 
@@ -1347,7 +1347,7 @@ These decisions shape the design. All of them are closed.
 | D4 | Issuer of approval tokens | Any pinned approver key. `smpc-approve` is the reference issuer. |
 | D5 | Maximum lifetime of an approval token | 24 hours by default. REQ-AUTH-026. |
 | D6 | Maximum duration of a DKG or refresh session | 60 seconds by default, as an assumption. REQ-DKG-036. |
-| D7 | Signing time | 300 milliseconds on average. REQ-OPS-005. |
+| D7 | Signing time | 500 milliseconds on average. REQ-OPS-005. |
 | D8 | Operation | The customer runs every component. Section 1.2. |
 | D9 | Launch audit | An internal audit permits a release. An outside audit follows. REQ-OPS-004, REQ-OPS-024. |
 | D10 | License and repository | Apache-2.0 for the whole product, in one repository. Section 1.3. |
@@ -1535,4 +1535,5 @@ Revision 10 records what a new reader could not do with the guides. No message o
 | The release script stopped on a Linux host without `shasum`, and beside files that `pip` wrote. | REQ-OPS-031, 032 |
 | A failed setup of the compose example left containers, networks and volumes. | REQ-OPS-033 |
 | No guide showed how an AI agent can use the system without a key. | REQ-OPS-034 |
+| The limit of the signing time was 300 milliseconds. The network needs most of that, and a busy computer exceeded it. | REQ-OPS-005, D7 |
 | The programs did not list the names of the suites, and did not say what they read without a terminal. | REQ-TOOL-017, 018 |

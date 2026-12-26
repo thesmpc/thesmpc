@@ -8,8 +8,8 @@ The coordinator relays the messages between the signer nodes. It holds no key, a
 everything that it sends. It can still stop the service, so run it on a host that you watch.
 
 It needs a connection to every signer node, and the clients need one to the coordinator. A signature takes about 5
-network round trips to the slower one of the chosen signer nodes. With a round trip of 60 ms, it takes just under
-300 ms on average.
+network round trips to the slower one of the chosen signer nodes. With a round trip of 60 ms, we measured about 300 ms
+on average. Our test fails above 500 ms.
 
 ## Install the coordinator
 

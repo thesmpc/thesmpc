@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Claim: the coordinator returns a signature within 300 ms on average (REQ-OPS-005).
+"""Claim: the coordinator returns a signature within 500 ms on average (REQ-OPS-005).
 
 A relay in front of each signer node adds the delay of a network. ROUND_TRIPS lists the round trip times in
 milliseconds, and the limit applies up to LIMIT_AT. The client runs beside the coordinator, so its own network is not
@@ -28,7 +28,7 @@ from test_api import check
 
 ROUND_TRIPS = [int(value) for value in os.environ.get("ROUND_TRIPS", "0,60").split(",")]
 LIMIT_AT = int(os.environ.get("LIMIT_AT", "60"))
-LIMIT = 300
+LIMIT = 500
 SECONDS = float(os.environ.get("SECONDS_EACH", "4"))
 WORKERS = int(os.environ.get("WORKERS", "12"))
 

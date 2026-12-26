@@ -26,6 +26,8 @@ Guides and examples:
 
 Programs and packages:
 
+- The limit for the signing time is 500 ms on average, with a network round trip of 60 ms. It was 300 ms, and the network needs
+  most of that.
 - `--help` describes what each command reads from standard input, and explains every option. A wrong suite name gives an error
   with the three valid names.
 - `scripts/release.sh` works on a Linux host without `shasum`, and beside files that Git does not track. It says that its
