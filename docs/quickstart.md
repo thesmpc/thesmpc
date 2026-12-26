@@ -66,14 +66,14 @@ This build saves time and is only for a trial. For real servers use the signed f
 
 If the download page lists version 1.3.2, put these files into one directory: the archive for your processor, the Python
 client, `SHA512SUMS`, `SHA512SUMS.sig` and `release-key.pub`. The first command must print `Signature Verified Successfully`,
-and the second one must print `OK` for two files. If one of them does not, stop and delete the files.
+and the second one must print `OK` for two files. If a check fails, nothing is installed. Then delete the files.
 
 ```console
-openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA512SUMS -sigfile SHA512SUMS.sig
-sha512sum --check --ignore-missing SHA512SUMS
-tar -xzf thesmpc-1.3.2-$(uname -m)-linux.tar.gz
-export PATH="$PWD/thesmpc-1.3.2-$(uname -m)-linux:$PATH"
-python3 -m venv venv && . venv/bin/activate
+openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA512SUMS -sigfile SHA512SUMS.sig &&
+sha512sum --check --ignore-missing SHA512SUMS &&
+tar -xzf thesmpc-1.3.2-$(uname -m)-linux.tar.gz &&
+export PATH="$PWD/thesmpc-1.3.2-$(uname -m)-linux:$PATH" &&
+python3 -m venv venv && . venv/bin/activate &&
 pip install "./thesmpc-1.3.2-py3-none-any.whl[verify]"
 ```
 
