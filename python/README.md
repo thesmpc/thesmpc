@@ -9,7 +9,8 @@ verifies every key and signature before it returns them.
 ## Requirements
 
 - Python 3.13 or newer with an `ssl` module that links OpenSSL 3.5 or newer.
-  Check it with `python -c "import ssl; print(ssl.OPENSSL_VERSION)"`.
+  Check it with `python -c "import ssl; print(ssl.OPENSSL_VERSION)"`. On an
+  older Python, `pip` only says that it finds no matching version.
 - For verification either `cryptography` 48 or newer
   (`pip install "thesmpc[verify]"`), or the program `smpc-verify` on the
   `PATH`. Without both, the client raises `ConfigurationError`.
@@ -35,11 +36,15 @@ client = thesmpc.Client(
 )
 policy = thesmpc.Policy.load("release-signing.toml")
 
-key = client.create_key(policy)  # or client.key(policy) for an existing one
+key = client.key(policy)
 digest = hashlib.sha512(Path("release.tar").read_bytes()).digest()
-signature = client.sign(key, digest, approval_tokens=[Path("token").read_text().strip()])
+tokens = [Path(name).read_text().strip() for name in ("approver-1.token", "approver-2.token")]
+signature = client.sign(key, digest, tokens)
 print(signature.payload.hex())
 ```
+
+An administrator creates the key group once with `client.create_key(policy)`,
+and with another certificate.
 
 `smpc-coordinate setup` creates the client certificate and its bundle. The
 operator of the coordinator adds the fingerprint of that bundle to a

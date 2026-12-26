@@ -58,5 +58,21 @@ mv /etc/smpc-signer/master-key.cred /etc/smpc-signer/away
 if systemctl start smpc-signer 2>/dev/null && sleep 1 && systemctl is-active --quiet smpc-signer; then
   fail "the node runs without its master key"
 fi
+
+# The unit of docs/operations.md for a secret store. This program stands in the place of the store.
+mkdir /etc/systemd/system/smpc-signer-key.service.d
+sed -n '/smpc-signer-key.service.d\/store.conf/,/^```$/p' /src/docs/operations.md | sed -e '1,/^```ini$/d' -e '/^```$/d' \
+  >/etc/systemd/system/smpc-signer-key.service.d/store.conf
+grep -q read-master-key /etc/systemd/system/smpc-signer-key.service.d/store.conf || fail "the page has no unit for a store"
+printf '#!/bin/sh\nexec systemd-creds decrypt --name=master-key /etc/smpc-signer/away -\n' >/usr/local/sbin/read-master-key
+systemctl daemon-reload
+systemctl reset-failed smpc-signer smpc-signer-key
+systemctl start smpc-signer 2>/dev/null && systemctl is-active --quiet smpc-signer && fail "a program that nobody may start gave a key"
+chmod 700 /usr/local/sbin/read-master-key
+systemctl reset-failed smpc-signer smpc-signer-key
+systemctl start smpc-signer || fail "the start with a key from a store"
+sleep 1
+systemctl is-active --quiet smpc-signer || fail "the node does not run with a key from a store"
+[ "$(stat -c '%U:%G %a' /run/smpc-signer/master-key)" = "root:smpc-signer 640" ] || fail "the access to the key from a store"
 systemd-analyze security --no-pager smpc-signer.service | tail -1
 echo "The units work with $(systemctl --version | head -1)."

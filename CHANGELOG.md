@@ -4,10 +4,32 @@ Nobody released a version before 1.3.1. All programs and the Python client have 
 the protocol is separate. It is 1.1 in all versions below, so their messages, key groups and backup files are
 compatible.
 
-## Python package 1.3.1.post1 (2026-12-25)
+## 1.3.2 (2026-12-26)
 
-Adds the option `server`. On Linux, `pip install "thesmpc[server]"` also installs the programs of version 1.3.1, from the
-new package `thesmpc-server`. The programs and the Python code are those of version 1.3.1.
+Corrects what a new reader found when they followed the guides. The coordinator, the signer node and the client library work as
+in version 1.3.1, and their messages, storage and backup files are the same.
+
+Guides and examples:
+
+- The quickstart is a trial, and it now says so before its first command. It uses two approvers, separate certificates for
+  the administrator and the application, and a separate directory for the backup keys. It needs no terminal, and each step
+  works in a new shell. It explains its words and the choice of the suite.
+- The new [production guide](docs/production.md) has every command for an installation on separate machines. A script runs
+  them on eight systems.
+- The operations guide has the complete commands to sign without the coordinator, to restore a signer node, and to take the
+  master key from your own secret store.
+- The guide for other languages shows a request without a library.
+- The compose example works on macOS, needs two client bundles, and removes everything if its setup fails.
+- [AGENTS.md](AGENTS.md) tells an AI agent what it can do alone and what needs a person.
+
+Programs and packages:
+
+- `--help` describes what each command reads from standard input, and explains every option. A wrong suite name gives an error
+  with the three valid names.
+- `scripts/release.sh` works on a Linux host without `shasum`, and beside files that Git does not track. It says that its
+  result has no signature.
+- The option `server` of the Python package: on Linux, `pip install "thesmpc[server]"` also installs the five programs, from
+  the new package `thesmpc-server`.
 
 ## 1.3.1 (2026-12-25)
 

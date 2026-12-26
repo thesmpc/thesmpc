@@ -1,0 +1,133 @@
+# Every check of this repository, and every installation path, on new machines of GitHub. REQ-LANG-012, REQ-OPS-029 to 033
+# The jobs use no action of another author. They need no access to the repository, because everybody can read it.
+name: Checks
+
+on:
+  push:
+    branches: [main, release-check]
+  pull_request:
+  # New weaknesses of the libraries become known without a change of the code.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPOSITORY: ${{ github.server_url }}/${{ github.repository }}.git
+  COMMIT: ${{ github.sha }}
+  GET: |
+    git init -q thesmpc && cd thesmpc
+    git fetch -q --depth 1 "$REPOSITORY" "$COMMIT" && git checkout -q FETCH_HEAD
+    test "$(git rev-parse HEAD)" = "$COMMIT"
+
+jobs:
+  tests:
+    name: Tests, systemd units and known weaknesses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Get the source code
+        run: eval "$GET"
+      - name: Prepare the container
+        working-directory: thesmpc
+        run: SMPC_NET=bridge scripts/dev.sh cargo fetch --locked
+      - name: Known weaknesses of the libraries
+        working-directory: thesmpc
+        run: SMPC_NET=bridge scripts/dev.sh scripts/ci.sh audit
+      - name: Every check
+        working-directory: thesmpc
+        run: scripts/dev.sh scripts/ci.sh
+      - name: The memory of a stopping signer node
+        working-directory: thesmpc
+        run: SMPC_CAP=SYS_PTRACE scripts/dev.sh scripts/ci.sh memory
+      - name: The systemd units
+        working-directory: thesmpc
+        run: scripts/systemd.sh
+      - name: The Python client with several versions of Python
+        working-directory: thesmpc
+        run: scripts/python_versions.sh
+
+  source:
+    name: Quickstart from the source code
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    steps:
+      # The first line of the page clones the tag of a release. This job takes the commit under test in its place.
+      - name: Install as the page says, and run every step in a new shell
+        shell: bash
+        run: |
+          eval "$GET"
+          pipx install -q uv
+          python3 tests/walkthrough.py --print docs/quickstart.md "From the source code" >"$RUNNER_TEMP/install"
+          head -1 "$RUNNER_TEMP/install" | grep -q "^git clone --branch v"
+          sed -i -e 1d -e 's/python3 -m venv venv/uv venv -q --seed --python 3.14 venv/' "$RUNNER_TEMP/install"
+          . "$RUNNER_TEMP/install"
+          smpc-signer --version
+          # The control: this machine has the usual memory limit, so the page must raise it.
+          test "$(ulimit -l)" != unlimited
+          SMPC_PYTHON= python tests/walkthrough.py --separate docs/quickstart.md programs
+      - name: The compose example
+        shell: bash
+        working-directory: thesmpc
+        run: PYTHON="$PWD/venv/bin/python" tests/compose.sh programs
+
+  demo:
+    name: Demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the source code
+        run: eval "$GET"
+      - name: Run the demo
+        working-directory: thesmpc
+        run: demo/run.sh
+
+  release:
+    name: Release files and production guide
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {machine: ubuntu-24.04, processor: x86_64}
+          - {machine: ubuntu-24.04-arm, processor: aarch64}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 60
+    steps:
+      - name: Get the source code
+        run: eval "$GET"
+      # A file of pip and a file of the user must not stop the script. A small PATH shows that it needs no Perl program.
+      - name: Build the release files as a normal user
+        working-directory: thesmpc
+        run: |
+          mkdir -p python/build && touch python/build/file note.txt "$RUNNER_TEMP/none"
+          mkdir "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\necho "shasum is not here" >&2\nexit 127\n' >"$RUNNER_TEMP/bin/shasum"
+          chmod +x "$RUNNER_TEMP/bin/shasum"
+          PATH="$RUNNER_TEMP/bin:$PATH" scripts/release.sh ../release ${{ matrix.processor }}
+          test -O ../release/SHA512SUMS
+      - name: Install the files as the page says, with a test key in the place of our signature
+        shell: bash
+        run: |
+          pipx install -q uv
+          mkdir trial-release && cd trial-release
+          cp ../release/* .
+          openssl genpkey -algorithm ed25519 -out test.key
+          openssl pkey -in test.key -pubout -out release-key.pub
+          openssl pkeyutl -sign -inkey test.key -rawin -in SHA512SUMS -out SHA512SUMS.sig
+          python3 ../thesmpc/tests/walkthrough.py --print ../thesmpc/docs/quickstart.md "From a release" >install
+          sed -i 's/python3 -m venv venv/uv venv -q --seed --python 3.14 venv/' install
+          set -e
+          . ./install
+          smpc-signer --version
+          SMPC_PYTHON= python ../thesmpc/tests/walkthrough.py ../thesmpc/docs/quickstart.md "$(dirname "$(command -v smpc-signer)")"
+      - name: Run the production guide on eight systems
+        run: python3 thesmpc/scripts/production.py release

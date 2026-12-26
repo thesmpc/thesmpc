@@ -8,7 +8,7 @@ with it. Use it for payment instructions, ledger records and software releases.
 
 ![System Context diagram: approvers, operators and a business application use THESMPC, and a recipient system checks the signature](docs/architecture/context.png)
 
-[Demo](#try-it) · [Quickstart](docs/quickstart.md) · [Architecture](docs/architecture.md) ·
+[Demo](#try-it) · [Quickstart](docs/quickstart.md) · [Production](docs/production.md) · [Architecture](docs/architecture.md) ·
 [Limits](docs/limits.md) · [Specification](SPEC.md) · [Changes](CHANGELOG.md)
 
 ## How it works
@@ -25,22 +25,18 @@ approvals. [Architecture](docs/architecture.md) explains each step with diagrams
 ## Try it
 
 You need Docker with Compose. This command starts three signer nodes and a coordinator on your computer, signs a payment,
-and then attacks it:
+and then attacks it. The payment needs two approvals:
 
 ```console
 demo/run.sh
 ```
 
-It shows that a changed payment fails, that an approval from a stranger is refused, that two of three nodes still sign, and
-that one node alone cannot. The first run compiles the programs, which takes some minutes. At the end the demo removes
+It shows that a changed payment fails, that one approval is not enough, that an approval from a stranger is refused, that two
+of three nodes still sign, and that one node alone cannot. The first run compiles the programs, which takes some minutes. At the end the demo removes
 its containers, networks and keys.
 
-The [quickstart](docs/quickstart.md) does the same step by step without Docker. On Linux, this command installs all programs
-and the Python client for it:
-
-```console
-pip install "thesmpc[server,verify]"
-```
+The [quickstart](docs/quickstart.md) does the same step by step on one Linux machine. Both are trials, because all key shares
+are on one computer. For a real key, follow the [production guide](docs/production.md) on separate machines.
 
 ## Signature suites
 
@@ -65,8 +61,10 @@ The whole product is here, and you run all of it yourself. No part of it needs a
 
 ## Documentation
 
-- [Quickstart](docs/quickstart.md): three signer nodes, a coordinator, an approver and a client on one Linux machine
-- [Operations](docs/operations.md): signer nodes on separate hosts, backups, refresh and recovery
+- [Quickstart](docs/quickstart.md): a trial with three signer nodes, a coordinator, two approvers and a client on one Linux
+  machine
+- [Production](docs/production.md): every command for an installation on separate machines, and a checklist
+- [Operations](docs/operations.md): the work on signer nodes, for example backups, refresh and recovery
 - [Coordinator](docs/coordinator.md): installation, permissions of clients, monitoring and recovery
 - [Architecture](docs/architecture.md): C4 diagrams, the steps of the protocol, and the reasons for the design
 - [Limits](docs/limits.md): what THESMPC does not protect against, and what a client cannot check
@@ -93,6 +91,7 @@ These commands download packages:
 SMPC_NET=bridge scripts/dev.sh scripts/ci.sh audit         # known vulnerabilities of the dependencies
 scripts/python_versions.sh                                 # the client with Python 3.13 to 3.15
 scripts/release.sh ../release                              # the release files, each program built twice
+python3 scripts/production.py ../release                   # the production guide on eight systems
 ```
 
 To compare a release with the source code, check out its commit, run `scripts/release.sh`, and compare the SHA-512 hashes
@@ -100,6 +99,7 @@ of the programs with the file `SHA512SUMS` inside the archive.
 
 ## Help
 
+[AGENTS.md](AGENTS.md) tells an AI agent what it can do alone and what needs a person.
 [CONTRIBUTING.md](CONTRIBUTING.md) describes how to change the code, and [SECURITY.md](SECURITY.md) how to report a weakness.
 If you want us to set THESMPC up for you, or need support, [write to us](https://rodmena.com/contact).
 

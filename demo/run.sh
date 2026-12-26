@@ -34,7 +34,11 @@ tool() {
   shift
   docker run --rm --init -i --network "$network" -v "$work/run":/work thesmpc-demo "$@"
 }
-client() { tool thesmpc-evaluation_clients python /demo/application.py "$@"; }
+client() {
+  program=$1
+  shift
+  tool thesmpc-evaluation_clients python "/demo/$program" "$@"
+}
 # Check the signature of the payment for the given file, without a network.
 verify() {
   tool none smpc-verify signature --policy key-1.toml --record key.json --file "$1" --signature - \
@@ -42,10 +46,11 @@ verify() {
 }
 quiet() { "$@" >"$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }; }
 
-say "Create the keys of three signer nodes, a coordinator, a client and an approver"
+say "Create the keys of three signer nodes, a coordinator, an administrator, an application and two approvers"
 quiet tool none sh -c "cp /usr/local/bin/smpc-signer /usr/local/bin/smpc-coordinator . &&
-  smpc-coordinate setup --name client-1 --certificate client.pem --bundle client.json"
-quiet "$work/run/setup.sh" "$work/run/client.json"
+  smpc-coordinate setup --name administrator --certificate administrator.pem --bundle administrator.json &&
+  smpc-coordinate setup --name application --certificate application.pem --bundle application.json"
+quiet "$work/run/setup.sh" "$work/run/administrator.json" "$work/run/application.json"
 tool none python /demo/policy.py
 
 say "Start them, each signer node in its own network"
@@ -53,11 +58,11 @@ say "Start them, each signer node in its own network"
 tool thesmpc-evaluation_signer-1 python /demo/network.py
 
 say "Create a key. Each signer node gets one share, and no machine ever has the whole key"
-client create
+client administrator.py
 
-say "Sign a payment. The approver is a system with its own key, and each signer node checks its approval"
+say "Sign a payment. Two approvers must agree. They are systems with their own keys, and each signer node checks both"
 printf 'Pay 1000 GBP to Alice\n' >"$work/run/payment.txt"
-client sign payment.txt
+client application.py sign payment.txt
 verify payment.txt
 
 say "Attack 1: change the payment after the signature"
@@ -68,17 +73,18 @@ if verify changed.txt >"$work/log" 2>&1 || ! grep "the signature is NOT valid" "
   exit 1
 fi
 
-say "Attack 2: ask for a signature with an approval from a stranger"
-client sign-with-a-false-approval changed.txt
+say "Attack 2: ask for a signature with only one approval, and then with a second one from a stranger"
+client application.py sign-with-one-approval changed.txt
+client application.py sign-with-a-false-approval changed.txt
 
 say "Lose signer node 3. The other two still sign"
 (cd "$work/run" && quiet docker compose stop signer-3)
 printf 'Pay 20 GBP to Bob\n' >"$work/run/second.txt"
-client sign second.txt
+client application.py sign second.txt
 
 say "Attack 3: only one signer node is left, as if a thief had it. It cannot sign alone"
 (cd "$work/run" && quiet docker compose stop signer-2)
 printf 'Pay 9999 GBP to Mallory\n' >"$work/run/third.txt"
-client sign-with-one-node third.txt
+client application.py sign-with-one-node third.txt
 
 say "The demo worked. Now it removes its containers, networks and keys"

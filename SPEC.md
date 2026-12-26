@@ -1,6 +1,6 @@
 # THESMPC specification, protocol version 1.1
 
-This is revision 9 (2026-12-25) of the normative specification. The number 1.1 is the version of the protocol, and the
+This is revision 10 (2026-12-26) of the normative specification. The number 1.1 is the version of the protocol, and the
 signed data contain it, for example in `THESMPC-v1.1-envelope`. The programs have their own version numbers.
 
 Normative Standards:
@@ -1082,6 +1082,10 @@ REQ-TOOL-014: WHERE the operator uses the option `--without`, the tool `smpc-coo
 REQ-TOOL-015: IF a field beside a signature has a wrong form or contradicts the signature, THEN the client SDK shall raise an error.
 - Why: a program could otherwise record a session or a participant that the signature does not contain.
 
+REQ-TOOL-017: IF a suite name is unknown, THEN `smpc-verify` and `smpc-approve` shall print the three valid names.
+
+REQ-TOOL-018: The help text of each command that asks for a secret shall describe its lines on standard input.
+
 REQ-TOOL-016: The client SDK shall accept exactly the policy files that a signer node accepts, and calculate the same policy hash.
 - Why: a different reading of one file makes a correct key record look false, or a wrong policy look good.
 
@@ -1313,6 +1317,19 @@ REQ-OPS-026: The option `server` of the package `thesmpc` shall install the pack
 
 REQ-OPS-027: The documentation shall state that `pip` does not check the release signature.
 
+REQ-OPS-028: The quickstart shall state before its first command that its installation must not hold a real key.
+
+REQ-OPS-029: Each numbered step of the quickstart shall work in a new shell without a terminal.
+- Why: a script or an AI agent starts a new shell for each command.
+
+REQ-OPS-030: The release shall contain a production guide with the commands for separate signer hosts, a coordinator, an application, and two approvers.
+
+REQ-OPS-031: WHILE the working directory has only untracked changes, the release script shall build the commit on Linux and on macOS.
+
+REQ-OPS-032: IF a tracked file differs from the commit, THEN the release script shall stop before the build.
+
+REQ-OPS-033: IF the setup of the compose example fails, THEN the setup script shall remove each container, network, volume, and key that it created.
+
 ---
 
 ## 15. Decisions
@@ -1503,3 +1520,15 @@ Revision 9 adds a package with the programs. It changes no program and no messag
 | Finding in revision 8 | Result |
 | :--- | :--- |
 | A person who wanted to try THESMPC had to compile the programs or unpack an archive. | REQ-OPS-025 to 027, Section 1.3 |
+
+### Revision 10
+
+Revision 10 records what a new reader could not do with the guides. No message of the protocol changes.
+
+| Finding in revision 9 | Result |
+| :--- | :--- |
+| The quickstart taught choices that are unsafe for a real key, and it needed one terminal for all steps. | REQ-OPS-028, 029 |
+| No guide had all commands for separate machines. | REQ-OPS-030 |
+| The release script stopped on a Linux host without `shasum`, and beside files that `pip` wrote. | REQ-OPS-031, 032 |
+| A failed setup of the compose example left containers, networks and volumes. | REQ-OPS-033 |
+| The programs did not list the names of the suites, and did not say what they read without a terminal. | REQ-TOOL-017, 018 |

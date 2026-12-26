@@ -1,13 +1,11 @@
-"""The application of the demo. It asks the coordinator for a key and for signatures, and checks each answer.
+"""The application of the demo. It asks the coordinator for signatures and checks each answer.
 
-Usage: application.py create | sign FILE | sign-with-a-false-approval FILE | sign-with-one-node FILE
+Usage: application.py sign | sign-with-one-approval | sign-with-a-false-approval | sign-with-one-node FILE
 """
 
 import hashlib
-import json
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import thesmpc
@@ -15,9 +13,10 @@ import thesmpc
 client = thesmpc.Client(
     "coordinator:8443",
     fingerprints=[thesmpc.bundle_fingerprint("bundles/coordinator.json")],
-    certificate="client.pem",
+    certificate="application.pem",
 )
 policy = thesmpc.Policy.load("key-1.toml")
+APPROVERS = ("payment-check", "limit-check")
 
 
 def approve(approver: str, digest: bytes) -> str:
@@ -29,31 +28,16 @@ def approve(approver: str, digest: bytes) -> str:
     return result.stdout.strip()
 
 
-def create() -> None:
-    end = time.monotonic() + 20
-    while True:
-        try:
-            key = client.create_key(policy)
-            break
-        except (OSError, thesmpc.ThesmpcError):
-            # The services start at the same time as this client.
-            if time.monotonic() > end:
-                raise
-            time.sleep(0.2)
-    Path("key.json").write_text(json.dumps(dict(key.record)))
-    print("The three signer nodes created", key.key_id)
-
-
-def sign(file: str, approver: str = "payment-check") -> None:
+def sign(file: str, approvers: tuple[str, ...] = APPROVERS) -> None:
     digest = hashlib.sha512(Path(file).read_bytes()).digest()
-    signature = client.sign(client.key(policy), digest, [approve(approver, digest)])
+    signature = client.sign(client.key(policy), digest, [approve(name, digest) for name in approvers])
     Path(f"{file}.sig").write_text(signature.payload.hex())
     print("Signed by the signer nodes", *signature.participant_ids)
 
 
-def refused(expected: str, file: str, approver: str = "payment-check") -> None:
+def refused(expected: str, file: str, approvers: tuple[str, ...] = APPROVERS) -> None:
     try:
-        sign(file, approver)
+        sign(file, approvers)
     except thesmpc.ApiError as error:
         if error.code != expected:
             raise
@@ -63,12 +47,12 @@ def refused(expected: str, file: str, approver: str = "payment-check") -> None:
 
 
 match sys.argv[1:]:
-    case ["create"]:
-        create()
     case ["sign", name]:
         sign(name)
+    case ["sign-with-one-approval", name]:
+        refused("ERR_APPROVALS_INSUFFICIENT", name, APPROVERS[:1])
     case ["sign-with-a-false-approval", name]:
-        refused("ERR_AUTH_TOKEN_INVALID", name, "stranger")
+        refused("ERR_AUTH_TOKEN_INVALID", name, (APPROVERS[0], "stranger"))
     case ["sign-with-one-node", name]:
         refused("ERR_SIGNERS_UNAVAILABLE", name)
     case _:

@@ -62,5 +62,5 @@ rm -r "$work"
 cd "$out"
 sums -- *.tar.gz *.whl >SHA512SUMS
 cat SHA512SUMS
-echo "This is your own build of version $version, commit $commit. It has no signature of RODMENA."
+echo "This is your own build of version $version, commit $commit. It does not have our signature."
 echo "To compare it with an official release, compare the hashes of the programs in SHA512SUMS inside both archives."

@@ -68,4 +68,7 @@ before Python 3.15. With an older version the pinned server enforces the group, 
 - Signer hosts in three places, for days and with load. The black-box tests run on one machine, on real processors of both
   kinds, x86_64 and aarch64. Over the internet we tested one 2-of-3 group with test keys: a coordinator and a signer node
   on a server, and two signer nodes in another network.
-- A master key that is bound to a TPM. The test of the systemd units uses a key of the host.
+- A master key that is bound to a real TPM chip. The test of the production guide uses a software TPM.
+- A master key from Vault, a cloud KMS or another secret store. We tested only the interface, with a program that returns a
+  key.
+- Real firewalls and different administrators. The test of the production guide uses eight containers on one computer.

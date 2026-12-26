@@ -41,6 +41,9 @@ OpenSSL 3.5 or newer. This command shows both versions:
 python3 -c 'import ssl, sys; print(sys.version.split()[0], ssl.OPENSSL_VERSION)'
 ```
 
+If your system has an older one, install [uv](https://docs.astral.sh/uv/) and use `uv venv --seed --python 3.14 venv` below
+in the place of `python3 -m venv venv`. The Python that uv downloads has a new OpenSSL.
+
 The source code of each version is always available. We publish ready-built files later than the source code, after a person
 has signed them. Look at <https://thesmpc.com/download/> to see whether version 1.3.2 is there.
 

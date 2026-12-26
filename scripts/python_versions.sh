@@ -8,7 +8,7 @@ name=thesmpc-versions-$$
 trap 'docker rm -f "$name" >/dev/null 2>&1; docker volume rm "$volume" >/dev/null' EXIT
 failed=0
 docker run -d --init --name "$name" --network none --ulimit memlock=-1 --tmpfs /cred:mode=0700 \
-  -v "$root":/src:ro -v thesmpc-target:/target:ro -v "$volume":/shared -e PYTHONDONTWRITEBYTECODE=1 -e SMPC_BIN=/target/release \
+  -v "$root":/src:ro -v thesmpc-dev-target:/target:ro -v "$volume":/shared -e PYTHONDONTWRITEBYTECODE=1 -e SMPC_BIN=/target/release \
   thesmpc-dev:local sleep 600 >/dev/null
 for entry in 3.13-slim:works 3.14-slim:works 3.15-slim:works 3.13-bookworm:too-old; do
   version=${entry%%:*} expected=${entry##*:}

@@ -25,15 +25,13 @@ jobs:
           git fetch -q --depth 1 "$REPOSITORY" "$COMMIT"
           git checkout -q FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$COMMIT"
-      # The containers write files as root, so the script needs the same rights to remove them.
       - name: Build each program twice
         run: |
           cd source
-          sudo sh scripts/release.sh "$RUNNER_TEMP/release" aarch64
+          scripts/release.sh "$RUNNER_TEMP/release" aarch64
       - name: Print the hashes of the programs
         run: |
           uname -m
-          # The directory of the release belongs to root, so unpack the archive in another one.
           mkdir "$RUNNER_TEMP/check"
           tar -xzf "$RUNNER_TEMP"/release/thesmpc-*-aarch64-linux.tar.gz -C "$RUNNER_TEMP/check"
           cd "$RUNNER_TEMP"/check/thesmpc-*-aarch64-linux

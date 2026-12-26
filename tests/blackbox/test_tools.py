@@ -550,3 +550,51 @@ def test_errors_that_a_person_can_meet(cluster: Cluster) -> None:
     cluster.nodes[1].start()
     home.write_config()
     home.sign(home.approve())
+
+
+def test_the_programs_name_the_suites_and_their_input(tmp_path: Path) -> None:
+    """REQ-TOOL-017, 018: a person without the documentation can find both."""
+    approve = ["sign", "--key", "x", "--service-name", "x", "--key-id", "x", "--digest", "00", "--suite"]
+    check = [
+        "signature",
+        "--group-key",
+        "00",
+        "--key-id",
+        "x",
+        "--digest",
+        "00",
+        "--signature",
+        "00",
+        "--suite",
+    ]
+    policy = [
+        "policy",
+        "--key-id",
+        "x",
+        "--t",
+        "2",
+        "--service-name",
+        "x",
+        "--signer",
+        "x",
+        "--approver",
+        "x",
+    ]
+    commands = (
+        ("smpc-approve", *approve),
+        ("smpc-verify", *check),
+        ("smpc-verify", *policy, "--output", str(tmp_path / "policy"), "--suite"),
+    )
+    for program, *arguments in commands:
+        wrong = tool(program, *arguments, "ED25519", code=2)
+        assert all(name in wrong.stderr for name in SUITES), wrong.stderr
+        # The control: the tool accepts each name and stops later, because the other values are not real.
+        for name in SUITES:
+            assert "possible values" not in tool(program, *arguments, name, code=1).stderr
+    for program, command in (
+        ("smpc-approve", "keygen"),
+        ("smpc-approve", "sign"),
+        ("smpc-signer", "restore"),
+    ):
+        assert "standard input" in tool(program, command, "--help").stdout, command
+    assert "standard input" in tool("smpc-signer", "--help").stdout

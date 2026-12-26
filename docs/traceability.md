@@ -24,11 +24,11 @@ No program can check these rules. The operator documentation states them.
 | :--- | :--- |
 | REQ-CRYP-013 | Constant-time behavior comes from the cryptographic libraries and their documentation. No test here measures it. |
 | REQ-LANG-005 | The types of the secrets are a subject of the code review. The memory test shows only the result at the exit. |
-| REQ-LANG-012 | `scripts/ci.sh audit` does the check. A person starts it before a release, because no server runs it for each change yet. |
+| REQ-LANG-012 | `scripts/ci.sh audit` does the check. `.github/workflows/checks.yml` starts it for each change on `main` and once a week. |
 | REQ-OPS-004 | A person checks it before a release. `audit/REPORT.md` has no open finding. |
 | REQ-ARCH-019, 020, REQ-LANG-020, 022, REQ-OPS-007, 008, 022 | Withdrawn. |
 | REQ-OPS-009 | `scripts/release.sh` compares two builds in new containers on one machine. A person compares them with a second machine before a release. For aarch64 that is a machine of GitHub, which `.github/workflows/release-arm.yml` starts for each version tag. |
-| REQ-OPS-010 | `scripts/sign_release.sh` signs the hashes, and a person starts it, because the private key exists only on paper. `docs/release-key.pub` is the public half. |
+| REQ-OPS-010 | `scripts/sign_release.sh` signs the hashes, and a person starts it, because no server and no automation has the private key. `docs/release-key.pub` is the public half. |
 
 Two more limits have no requirement of their own:
 

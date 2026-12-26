@@ -20,7 +20,7 @@ This command installs the Python client [`thesmpc`](https://pypi.org/project/the
 If you need only the programs, use `pip install thesmpc-server`.
 
 The [quickstart](https://thesmpc.com/docs/quickstart/) sets up three signer nodes and a coordinator on one machine, signs
-a file, and recovers a lost signer node.
+a file, and recovers a lost signer node. It is a trial, because all key shares are then on one machine.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ matter. On macOS and Windows, `pip` finds no package for your system, and you ca
 ## Real servers
 
 This package is for a trial and for development. For a real key, use the signed files from
-<https://thesmpc.com/download/> and follow the [operations guide](https://thesmpc.com/docs/operations/):
+<https://thesmpc.com/download/> and follow the [production guide](https://thesmpc.com/docs/production/):
 
 - `pip` does not check our release signature.
 - `pip` installs the programs into a directory that your own user can change. The guide installs the signer node for a

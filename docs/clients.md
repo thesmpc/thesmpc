@@ -1,22 +1,62 @@
 # Clients in other languages
 
-A client sends requests to the coordinator and verifies every answer. The verification is the important part, because the
-design treats the coordinator as an attacker. A client that skips a check below trusts the coordinator with your key.
+Only Python has a client library today, the package [`thesmpc`](../python/README.md). There is no package for Go, Java,
+TypeScript, Rust or any other language yet. A program in another language sends the HTTPS requests itself and starts the
+program `smpc-verify` to check the answers.
 
-The package `thesmpc` for Python does all of this, and its [README](../python/README.md) describes it. This page is for programs
-without a client library, and for the authors of one.
+This check is the important part, because the design treats the coordinator as an attacker. A client that skips a check below
+trusts the coordinator with your key.
 
-From any language, send the requests of
-[Section 12 of the specification](../SPEC.md#12-wire-contract-and-deterministic-error-codes) yourself, and let the program
-`smpc-verify` check the answers:
+## Ask for a signature without a library
+
+This example uses only a shell and OpenSSL 3.5 or newer, so you can translate it into any language. It runs on the application
+machine of the [production guide](production.md), in the directory with `coordinator.json`, `application.pem`,
+`release-signing.toml`, `key.json`, a file `release.txt` and two approval tokens for it.
+
+First get the certificate of the coordinator, and compare it with the fingerprint in its bundle. From then on, this
+certificate is the only one that the example accepts:
+
+**On the application machine:**
+
+```sh
+. ~/thesmpc/env.sh
+connect() {
+  openssl s_client -connect coordinator.example.com:8443 -tls1_3 -groups X25519MLKEM768 \
+    -cert application.pem -key application.pem "$@"
+}
+connect < /dev/null 2> /dev/null | openssl x509 > coordinator.pem
+fingerprint=$(openssl x509 -in coordinator.pem -outform der | sha512sum | cut -d ' ' -f 1)
+grep -q "\"tls_sha512\": *\"$fingerprint\"" coordinator.json
+```
+
+Then send the request, take the signature out of the answer, and let `smpc-verify` check it:
+
+**On the application machine:**
+
+```sh
+. ~/thesmpc/env.sh
+digest=$(sha512sum release.txt | cut -d ' ' -f 1)
+printf '{"suite_id":"%s","message_digest":"%s","approval_tokens":["%s","%s"]}' HYBRID-FROST-ED25519-MLDSA65-v1 \
+  "$digest" "$(cat approver-1.token)" "$(cat approver-2.token)" > request.json
+{
+  printf 'POST /v1/keys/release-signing/sign HTTP/1.1\r\nHost: coordinator\r\nConnection: close\r\n'
+  printf 'Content-Type: application/json\r\nContent-Length: %s\r\n\r\n' "$(wc -c < request.json)"
+  cat request.json
+} | openssl s_client -quiet -connect coordinator.example.com:8443 -tls1_3 -groups X25519MLKEM768 \
+  -cert application.pem -key application.pem -CAfile coordinator.pem -verify_return_error > answer.txt
+grep -o '"signature_payload": *"[0-9a-f]*"' answer.txt | cut -d '"' -f 4 > answer.sig
+smpc-verify signature --policy release-signing.toml --record key.json --file release.txt --signature - < answer.sig
+```
+
+The exit status of `smpc-verify` is 0 only for a valid signature. It checks the other answers of the coordinator too:
 
 ```console
 smpc-verify group-key --policy release-signing.toml --record key.json
-smpc-verify signature --policy release-signing.toml --record key.json --file release.txt --signature -
 smpc-verify status --policy release-signing.toml --nonce NONCE --response status.json
 ```
 
-Its exit status is 0 only for a valid result.
+[Section 12 of the specification](../SPEC.md#12-wire-contract-and-deterministic-error-codes) lists all requests with their
+fields and error codes.
 
 The rest of this page is for the author of a client library. Section 12.1 of the specification defines every encoding, and
 `python/thesmpc/_verify.py` implements them in about 450 lines.

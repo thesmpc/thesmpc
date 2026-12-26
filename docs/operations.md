@@ -1,7 +1,8 @@
 # Operations
 
-This page is for the people who run signer nodes. Try the [quickstart](quickstart.md) first. It shows the same steps
-on one machine, and this page does not repeat its explanations. The coordinator has its own [guide](coordinator.md).
+This page is for the people who run signer nodes. Try the [quickstart](quickstart.md) first. The
+[production guide](production.md) has all commands for a new installation in their order. This page explains the choices
+behind them and describes the work afterwards. The coordinator has its own [guide](coordinator.md).
 
 ## Plan the installation
 
@@ -45,6 +46,13 @@ systemctl daemon-reload
 The master key encrypts the storage. Whoever has the disk and the master key has the share, so the key must not be
 readable from the disk alone. `smpc-signer-key.service` decrypts it into `/run`, which is in memory.
 
+| Way | What we tested |
+| :--- | :--- |
+| A TPM 2.0 | The commands below on Debian 13 with a software TPM. We did not test a real TPM chip |
+| Your own secret store | The unit below with a program that returns a key. We did not test Vault, a cloud KMS or any other product |
+| A file of the host | The commands on Debian 13. This way does not protect a stolen disk |
+| A passphrase | The prompt and the input of the program. The supplied unit does not support it |
+
 With a TPM, bind the key to this machine:
 
 ```console
@@ -52,13 +60,32 @@ openssl rand -hex 32 | systemd-creds encrypt --with-key=tpm2 --name=master-key -
 systemctl enable --now smpc-signer-key.service
 ```
 
-`--with-key=host` also works, but it encrypts the master key with a file on the same disk. It does not protect a
-stolen disk. Without a TPM you have two choices:
+`systemd-creds` also binds the key to the Secure Boot state of the machine (PCR 7). After a change of the Secure Boot keys
+the TPM refuses to decrypt it. Restore the node from its backup in that case.
 
-- Let your own secret store write the file `/run/smpc-signer/master-key` before the node starts. Create the directory
-  too, and give the file the owner `root`, the group `smpc-signer` and the mode 640.
-- Set `master_key = { passphrase = true }`. The node then asks for the passphrase at each start and needs a terminal,
-  which the supplied unit does not have. Start the node by hand in this case.
+If your secret store has a command that prints the key, let the unit call it. Write a program `/usr/local/sbin/read-master-key`
+that prints the 64 hexadecimal characters, and the file `/etc/systemd/system/smpc-signer-key.service.d/store.conf`:
+
+```ini
+[Unit]
+ConditionPathExists=
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=
+ExecStart=/bin/sh -c '/usr/local/sbin/read-master-key > /run/smpc-signer/master-key'
+ExecStart=/usr/bin/chmod 0640 /run/smpc-signer/master-key
+```
+
+Then run `systemctl daemon-reload`. The host can read its key from the store at any time, so limit that access to this host,
+and let the store record it.
+
+`--with-key=host` needs no TPM, but it encrypts the master key with a file on the same disk. It does not protect a stolen
+disk.
+
+With `master_key = { passphrase = true }` the node asks for the passphrase at each start. It needs a terminal, which the
+supplied unit does not have, so start the node by hand in this case.
 
 The signer node compares the devices of the two files and refuses to start if they are equal. It cannot see that two
 file systems share one physical disk, so check that yourself.
@@ -126,26 +153,56 @@ node is unreachable until then. In our test, two nodes were back 41 and 91 secon
 
 ## Prepare for a failure of the coordinator
 
-`smpc-coordinate` signs with the signer nodes directly. Every signer node must pin its certificate before you need it.
+`smpc-coordinate` signs with the signer nodes directly. It needs a certificate that every signer node pins, so prepare it
+before you need it. The [production guide](production.md) creates this certificate as `emergency.pem` on the administrator
+machine and adds it to each signer node. For an older installation, do these two steps now:
 
-```console
-smpc-coordinate setup --name emergency --certificate emergency.pem --bundle emergency.json
+1. Run `smpc-coordinate setup --name emergency --certificate emergency.pem --bundle emergency.json`.
+2. Add the fingerprint of the bundle to each `signer.toml` as one more `[[coordinator]]`, and restart the nodes.
+
+The machine also needs the policy file, the key record `key.json` and the bundles of the signer nodes. Write a file with the
+addresses, and check that every node answers:
+
+**On the administrator machine:**
+
+```sh
+. ~/thesmpc/env.sh
+echo 'certificate = "emergency.pem"' > emergency.toml
+for i in 1 2 3; do
+  cat >> emergency.toml <<END
+
+[[signer]]
+name = "signer-$i"
+address = "signer-$i.example.com:7443"
+fingerprints = ["$(pin signer-$i.json)"]
+END
+done
+nonce=$(openssl rand -hex 32)
+smpc-coordinate status --config emergency.toml --policy release-signing.toml --nonce "$nonce" > status.json
+smpc-verify status --policy release-signing.toml --nonce "$nonce" --response status.json
 ```
 
-Add the fingerprint of this bundle to each `signer.toml` as one more `[[coordinator]]`, and restart the nodes. Write a
-file with the addresses of your signer nodes, and test it once with `smpc-coordinate status`:
+The last line must be `All signer nodes use the approval policy of the file.`
 
-```toml
-certificate = "emergency.pem"
+### Sign without the coordinator
 
-[[signer]]                  # one entry for each signer node that you can reach
-name = "signer-1"
-address = "signer-1.example.com:7443"
-fingerprints = ["..."]      # tls_sha512 from the bundle of the signer node
+The approvers work as always, and each one sends its token to this machine. The program checks the signature before it prints
+the result:
+
+- **Copy `approver-*.token` from each approver machine to the administrator machine.**
+
+**On the administrator machine:**
+
+```sh
+. ~/thesmpc/env.sh
+smpc-coordinate sign --config emergency.toml --policy release-signing.toml --record key.json \
+  --token approver-1.token --token approver-2.token --file release.txt > result.json
+python3 -c 'import json; print(json.load(open("result.json"))["signature_payload"])' > release.sig
+smpc-verify signature --policy release-signing.toml --record key.json --file release.txt --signature - < release.sig
 ```
 
-To sign, the program also needs the policy file and the key record. If a signer node fails in a session, the program
-names it. Ask the approvers for new tokens and sign again with `--without NAME`, which leaves that signer node out.
+If a signer node fails in a session, the program names it. Ask the approvers for new tokens and sign again with
+`--without NAME`, which leaves that signer node out.
 
 ## Create a key group
 
@@ -235,12 +292,40 @@ node reads these entries only at the start, so restart it after each change. A r
 
 ## Restore a signer node
 
-You need the newest backup file, its backup key, `signer.toml` and the current policy files.
+You need the newest backup file, its backup key and the current policy files. The commands use the names of the
+[production guide](production.md).
 
-1. Install the host as described above, with a new master key and an empty `/var/lib/smpc-signer`. Do not run `setup`.
-2. Run `as_signer restore --input FILE` and enter the backup key.
-3. Install the **current** policy files. An old file can bring back an approver that you removed.
-4. Start the service. If the address of the host changed, tell the operator of the coordinator.
+1. Install the host as described above, with a new master key and `signer.toml`, but do not run `setup`. If the host still
+   works and only its storage is lost, stop the service instead and empty the directory. The new master key replaces the
+   old one:
+
+   ```console
+   systemctl stop smpc-signer smpc-signer-key
+   rm -r /var/lib/smpc-signer
+   install -d -m 700 -o smpc-signer -g smpc-signer /var/lib/smpc-signer
+   openssl rand -hex 32 | systemd-creds encrypt --with-key=tpm2 --name=master-key - /etc/smpc-signer/master-key.cred
+   systemctl start smpc-signer-key
+   ```
+
+2. Put the backup file and the file with its key into `~/thesmpc`, and restore the node. In a terminal you can also start
+   `restore` alone and type the key:
+
+   ```console
+   . ~/thesmpc/env.sh
+   install -m 600 -o smpc-signer -g smpc-signer backup-1 /var/lib/smpc-signer/backup-1
+   sed -n 's/^Backup key: //p' backup-1.key | as_signer restore --input /var/lib/smpc-signer/backup-1
+   rm /var/lib/smpc-signer/backup-1
+   ```
+
+3. Install the **current** policy files, and start the service. An old file can bring back an approver that you removed.
+
+   ```console
+   install -m 640 -o root -g smpc-signer release-signing.toml /etc/smpc-signer/policies/
+   as_signer check-policy
+   systemctl start smpc-signer
+   ```
+
+4. If the address of the host changed, tell the operator of the coordinator.
 5. Make a new backup.
 
 Never run two nodes from the same backup, and never start a node from a copy of its disk. A copied disk does not know

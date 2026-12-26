@@ -1,0 +1,13 @@
+# A software TPM in the place of a chip. It keeps its state over a restart of the machine.
+[Unit]
+DefaultDependencies=no
+Before=smpc-signer-key.service
+
+[Service]
+Type=forking
+StateDirectory=tpm
+ExecStart=/usr/bin/swtpm socket --tpm2 --daemon --tpmstate dir=/var/lib/tpm --flags not-need-init,startup-clear \
+  --server type=tcp,port=2321,bindaddr=127.0.0.1,disconnect --ctrl type=tcp,port=2322,bindaddr=127.0.0.1
+
+[Install]
+WantedBy=sysinit.target

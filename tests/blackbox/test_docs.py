@@ -13,6 +13,8 @@ from harness import BIN
 ROOT = Path(__file__).parents[2]
 FRONT = (
     "README.md",
+    "AGENTS.md",
+    "deploy/compose/README.md",
     "SECURITY.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
@@ -107,6 +109,28 @@ def test_the_systemd_check_follows_the_page() -> None:
     assert len(lines) == 8
     for line in lines:
         assert line in script, line
+
+
+def test_the_quickstart_warns_before_its_first_command() -> None:
+    """REQ-OPS-028"""
+    page = (ROOT / "docs/quickstart.md").read_text()
+    warning = page.index("**This installation is a trial. Never use it for a real key.**")
+    assert warning < page.index("```")
+
+
+def test_the_production_guide_installs_as_the_other_guides_do() -> None:
+    """REQ-OPS-030. scripts/production.py runs this page."""
+    production = (ROOT / "docs/production.md").read_text().splitlines()
+    for name, heading in (
+        ("operations.md", "## Install a signer node"),
+        ("coordinator.md", "## Install the coordinator"),
+    ):
+        page = (ROOT / "docs" / name).read_text()
+        block = re.findall(r"(?ms)^```console\n(.*?)^```$", page[page.index(heading) :])[0]
+        lines = [line for line in block.splitlines() if "signer-1.json" not in line]
+        assert len(lines) == 7, lines
+        for line in lines:
+            assert line in production, line
 
 
 def test_the_example_configuration_is_valid() -> None:

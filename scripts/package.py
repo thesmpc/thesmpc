@@ -52,7 +52,7 @@ def check_links(files: dict[str, Path]) -> None:
 
 def programs(directory: Path, archive: Path) -> None:
     files = tree(directory, directory) | tree(ROOT / "docs", ROOT) | tree(ROOT / "deploy", ROOT)
-    front = ("LICENSE", "README.md", "SPEC.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md")
+    front = ("LICENSE", "README.md", "AGENTS.md", "SPEC.md", "SECURITY.md", "CONTRIBUTING.md", "CHANGELOG.md")
     files |= {name: ROOT / name for name in (*front, "audit/REPORT.md", "python/README.md")}
     check_links(files)
     pack(files, archive)
