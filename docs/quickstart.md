@@ -82,8 +82,7 @@ Only the files on the download page have our signature. An archive that you buil
 
 ### With pip
 
-When version 1.3.2 of [`thesmpc-server`](https://pypi.org/project/thesmpc-server/) is on PyPI, this command installs the
-programs and the Python client:
+If PyPI lists version 1.3.2 of the package `thesmpc-server`, these commands install the programs and the Python client:
 
 ```console
 python3 -m venv venv && . venv/bin/activate

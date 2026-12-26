@@ -15,11 +15,11 @@ verifies every key and signature before it returns them.
   (`pip install "thesmpc[verify]"`), or the program `smpc-verify` on the
   `PATH`. Without both, the client raises `ConfigurationError`.
 
-On Linux, `pip install "thesmpc[server]"` also installs the signer node, the
-coordinator and the tools, from the package
-[`thesmpc-server`](https://pypi.org/project/thesmpc-server/). `smpc-verify` is
-one of them. `pip` does not check our release signature, so use the signed files
-from <https://thesmpc.com/download/> on real servers.
+The signer node, the coordinator and the tools for Linux are in the package
+`thesmpc-server`. If PyPI lists it in the version of your client,
+`pip install "thesmpc[server]"` installs both. `smpc-verify` is one of the tools.
+`pip` does not check our release signature, so follow the
+[production guide](https://thesmpc.com/docs/production/) on real servers.
 
 ## Use
 
