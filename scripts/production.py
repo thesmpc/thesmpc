@@ -170,7 +170,7 @@ def start(release: Path) -> None:
         "--tmpfs",
         "/run/lock",
         "--tmpfs",
-        "/tmp",
+        "/tmp",  # noqa: S108
         "--ulimit",
         "memlock=8388608",
     ]

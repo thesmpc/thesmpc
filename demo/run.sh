@@ -49,7 +49,8 @@ quiet() { "$@" >"$work/log" 2>&1 || { cat "$work/log" >&2; exit 1; }; }
 say "Create the keys of three signer nodes, a coordinator, an administrator, an application and two approvers"
 quiet tool none sh -c "cp /usr/local/bin/smpc-signer /usr/local/bin/smpc-coordinator . &&
   smpc-coordinate setup --name administrator --certificate administrator.pem --bundle administrator.json &&
-  smpc-coordinate setup --name application --certificate application.pem --bundle application.json"
+  smpc-coordinate setup --name application --certificate application.pem --bundle application.json &&
+  chmod 644 administrator.json application.json"
 quiet "$work/run/setup.sh" "$work/run/administrator.json" "$work/run/application.json"
 tool none python /demo/policy.py
 

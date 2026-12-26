@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -118,7 +117,6 @@ def test_the_package_never_contains_another_program(tmp_path: Path) -> None:
 
 
 def test_the_option_server_installs_the_same_version() -> None:
-    """A post-release of the client changes only its metadata, so it still needs the programs of its version."""
     project = tomllib.loads((ROOT / "python/pyproject.toml").read_text())["project"]
-    assert re.fullmatch(rf"{re.escape(VERSION)}(\.post\d+)?", project["version"])
-    assert project["optional-dependencies"]["server"] == [f"thesmpc-server=={VERSION}.*"]
+    assert project["version"] == VERSION
+    assert project["optional-dependencies"]["server"] == [f"thesmpc-server=={VERSION}"]
